@@ -193,14 +193,14 @@ class Gargantuar(type: EntityType<out Gargantuar>, level: Level) : PazZombie(typ
         super.tick()
         val level = level()
 
-        if (tickCount < 26) {
+        if (tickCount < 26 && state == ZombieState.EMERGING) {
             if(tickCount % 9 == 1) playSound(SoundEvents.ROOTED_DIRT_BREAK, 1.0f, 0.4f)
             if (level is ServerLevel) level.sendParticles(
                 BlockParticleOption(ParticleTypes.BLOCK, level.getBlockState(blockPosition().below())),
                 x, y + 0.05, z, 10, 0.6, 0.0, 0.6, 0.4
             )
         }
-        if (tickCount in 43..<55) {
+        if (tickCount in 43..<55 && state == ZombieState.EMERGING) {
             if(tickCount==46) playSound(SoundEvents.ROOTED_DIRT_BREAK, 1.0f, 0.7f)
             val direction = calculateViewVector(0f, yBodyRot-35).scale(2.5)
             val pos = Vec3(
@@ -332,14 +332,14 @@ class Gargantuar(type: EntityType<out Gargantuar>, level: Level) : PazZombie(typ
             gargantuar.hasImp = false
             val level = gargantuar.level() as ServerLevel
 
-            val spawnDirection = gargantuar.calculateViewVector(0f, gargantuar.yBodyRot+35).scale(2.4)
+            val spawnDirection = gargantuar.getViewVector(gargantuar.yBodyRot+35).scale(2.4)
             val spawnPos = Vec3(
                 spawnDirection.x + gargantuar.x,
                 spawnDirection.y + gargantuar.y+2.5f,
                 spawnDirection.z + gargantuar.z
             )
             PazEntities.IMP.create(level)?.let { imp ->
-                val lookDirection = gargantuar.calculateViewVector(0f, gargantuar.yRot)
+                val lookDirection = gargantuar.getViewVector(0f)
                 imp.moveTo(spawnPos, gargantuar.yRot, 0.0f)
                 imp.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(spawnPos)), MobSpawnType.REINFORCEMENT,
                     PazZombieGroupData(isRaider = gargantuar.isActiveInRaid())

@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec
 import com.mojang.serialization.codecs.RecordCodecBuilder
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
-import joshxviii.plantz.PazBlocks.PLANTZ_FLAG_POI
+import joshxviii.plantz.PazPoiTypes.PLANTZ_FLAG
 import joshxviii.plantz.block.entity.FlagBlockEntity
 import joshxviii.plantz.effect.ZombieOmenMobEffect.Companion.MAX_FLAG_DISTANCE
 import joshxviii.plantz.pazResource
@@ -20,7 +20,6 @@ import net.minecraft.world.entity.monster.Zombie
 import net.minecraft.world.Difficulty
 import net.minecraft.resources.ResourceKey
 import net.minecraft.world.entity.ai.village.poi.PoiManager
-import net.minecraft.world.entity.ai.village.poi.PoiType
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.LevelAccessor
@@ -61,14 +60,6 @@ class ZombieRaids(
 
     fun get(raidId: Int): ZombieRaid = zombieRaidMap.get(raidId)
 
-    fun getId(raid: ZombieRaid): OptionalInt {
-        for (entry in zombieRaidMap.int2ObjectEntrySet()) {
-            if (entry.value === raid) return OptionalInt.of(entry.intKey)
-        }
-
-        return OptionalInt.empty()
-    }
-
     fun tick(level: ServerLevel) {
         tick++
         val raidIterator: MutableIterator<ZombieRaid> = zombieRaidMap.values.iterator()
@@ -93,7 +84,7 @@ class ZombieRaids(
         if (player.isSpectator) return null
         val level = player.serverLevel()
         val flagPosition = level.poiManager.findClosest(
-            { p: Holder<PoiType> -> p.value() == PLANTZ_FLAG_POI },
+            { it.`is`(PLANTZ_FLAG) },
             player.blockPosition(),
             MAX_FLAG_DISTANCE,
             PoiManager.Occupancy.HAS_SPACE
@@ -150,12 +141,6 @@ class ZombieRaids(
         return tag
     }
 
-    @VisibleForDebug
-    fun getRaidCentersInChunk(chunkPos: ChunkPos): MutableList<BlockPos> {
-        return zombieRaidMap.values.stream().map<BlockPos> { obj: ZombieRaid -> obj.center }
-            .filter { ChunkPos(it) == chunkPos }.toList()
-    }
-
     @JvmRecord
     private data class ZombieRaidWithId(val id: Int, val raid: ZombieRaid) {
         companion object {
@@ -202,14 +187,6 @@ class ZombieRaids(
         }
 
         fun clearActiveRaidCenters() = activeRaidCenters.clear()
-
-        fun getType(type: Holder<DimensionType>): SavedData.Factory<ZombieRaids> {
-            return TYPE
-        }
-
-        fun canJoinRaid(zombie: Zombie): Boolean {
-            return zombie.isAlive && zombie.getNoActionTime() <= 2400
-        }
 
         fun load(tag: CompoundTag): ZombieRaids {
             return CODEC.parse<Tag>(NbtOps.INSTANCE, tag).resultOrPartial().orElseGet(::ZombieRaids) as ZombieRaids

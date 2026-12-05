@@ -9,7 +9,6 @@ import joshxviii.plantz.item.component.StoredWater.Companion.DEFAULT_CAPACITY
 import com.google.common.collect.ImmutableSet
 import joshxviii.plantz.item.EquipableBlockItem
 import joshxviii.plantz.item.WeaponBlockItem
-import net.minecraft.world.entity.ai.village.poi.PoiType
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Registry
@@ -39,6 +38,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty
 import net.minecraft.world.level.block.state.properties.IntegerProperty
 import net.minecraft.world.level.material.MapColor
 import net.minecraft.world.level.material.PushReaction
+import java.util.function.ToIntFunction
 
 object PazBlocks {
     @JvmField val HAS_WATER = BooleanProperty.create("has_water");
@@ -49,8 +49,7 @@ object PazBlocks {
         BlockBehaviour.Properties.of()
             .sound(SoundType.STONE)
             .strength(0.2F)
-            .noOcclusion()
-            .pushReaction(PushReaction.NORMAL),
+            .noOcclusion(),
         ::PlantPotBlock
     )
     @JvmField val ZEN_PLANT_POT: Block = registerBlock(
@@ -58,8 +57,7 @@ object PazBlocks {
         BlockBehaviour.Properties.of()
             .sound(SoundType.WOOD)
             .strength(0.2F)
-            .noOcclusion()
-            .pushReaction(PushReaction.NORMAL),
+            .noOcclusion(),
         ::ZenPlantPotBlock
     )
     @JvmField val WATERING_CAN_BLOCK: Block = registerBlock(
@@ -88,7 +86,6 @@ object PazBlocks {
         ::SunBatteryBlockEntity,
         SUN_BATTERY_BLOCK
     )
-    @JvmField val SUN_BATTERY_POI = registerPoi(pazResource("sun_battery"), 8, 16, SUN_BATTERY_BLOCK)
     @JvmField val TIME_MACHINE: Block = registerBlock(
         "time_machine",
         BlockBehaviour.Properties.of()
@@ -105,6 +102,28 @@ object PazBlocks {
         "time_machine",
         ::TimeMachineBlockEntity,
         TIME_MACHINE
+    )
+
+    @JvmField val TIME_PORTAL: Block = registerBlock(
+        "time_portal",
+        BlockBehaviour.Properties.of()
+            .noCollission()
+            .noOcclusion()
+            .isValidSpawn(Blocks::never)
+            .noTerrainParticles()
+            .mapColor(MapColor.COLOR_CYAN)
+            .strength(-1.0f)
+            .sound(SoundType.GLASS)
+            .lightLevel{ 15 }
+            .pushReaction(PushReaction.BLOCK)
+            .randomTicks(),
+        ::TimePortalBlock,
+        null,
+    )
+    val TIME_PORTAL_ENTITY: BlockEntityType<TimePortalBlockEntity> = registerBlockEntity(
+        "time_portal",
+        ::TimePortalBlockEntity,
+        TIME_PORTAL
     )
 
     @JvmField val BLUE_GARDEN_GNOME: Block = registerBlock("blue_garden_gnome", gardenGnomeProperties(), { GardenGnomeBlock(it, GardenGnomeColor.BLUE) })
@@ -124,7 +143,7 @@ object PazBlocks {
 
     @JvmField val LAWN_FLAMINGO: Block = registerBlock(
         "lawn_flamingo", gardenGnomeProperties(MapColor.COLOR_PINK),
-        { LawnFlamingo(it) },
+        { LawnFlamingoBlock(it) },
         Item.Properties()
             .attributes(
                 ItemAttributeModifiers.builder().add(Attributes.ATTACK_DAMAGE, AttributeModifier(BASE_ATTACK_DAMAGE_ID, 2.0, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND).add(Attributes.ATTACK_SPEED, AttributeModifier(BASE_ATTACK_SPEED_ID, -2.5, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND).build()
@@ -271,7 +290,7 @@ object PazBlocks {
         { TrapDoorBlock(BlockSetType.COPPER, it) },
     )
 
-    @JvmField val BRAINZ_FLAG: Block = registerBlock(
+    @JvmField val BRAINZ_FLAG_BLOCK: Block = registerBlock(
         "brainz_flag",
         BlockBehaviour.Properties.of()
             .sound(SoundType.WOOD)
@@ -292,11 +311,11 @@ object PazBlocks {
                         Attributes.FOLLOW_RANGE,
                         AttributeModifier(pazResource("zombie_leader_flag"), 0.2, AttributeModifier.Operation.ADD_MULTIPLIED_BASE),
                         EquipmentSlotGroup.HAND
-                    ).build()
+                    ).build() // PORT TODO(26.3): upstream adds a +20% TEMPT_RANGE modifier; 1.21.1 has no tempt_range attribute
             ),
         ::FlagItem
     )
-    @JvmField val PLANTZ_FLAG: Block = registerBlock(
+    @JvmField val PLANTZ_FLAG_BLOCK: Block = registerBlock(
         "plantz_flag",
         BlockBehaviour.Properties.of()
             .sound(SoundType.WOOD)
@@ -324,9 +343,8 @@ object PazBlocks {
     val FLAG_BLOCK_ENTITY: BlockEntityType<FlagBlockEntity> = registerBlockEntity(
         "flag_block",
         ::FlagBlockEntity,
-        PLANTZ_FLAG, BRAINZ_FLAG
+        PLANTZ_FLAG_BLOCK, BRAINZ_FLAG_BLOCK
     )
-    @JvmField val PLANTZ_FLAG_POI = registerPoi(pazResource("plantz_flag"), 8, 32, PLANTZ_FLAG)
 
     @JvmField val GRAVESTONE: Block = registerBlock(
         "gravestone",
@@ -375,12 +393,6 @@ object PazBlocks {
         val blockEntity = BlockEntityType.Builder.of({ pos, state -> factory(pos, state) }, *validBlocks).build(null)
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, key, blockEntity)
         return blockEntity
-    }
-
-    /** Fabric `PoiHelper.register`: NeoForge maps the block states to the POI type when it is registered. */
-    private fun registerPoi(id: ResourceLocation, ticketCount: Int, searchDistance: Int, vararg blocks: Block): PoiType {
-        val states = ImmutableSet.copyOf(blocks.flatMap { it.stateDefinition.possibleStates })
-        return Registry.register(BuiltInRegistries.POINT_OF_INTEREST_TYPE, id, PoiType(states, ticketCount, searchDistance))
     }
 
     private fun gardenGnomeProperties(mapColor: MapColor = MapColor.COLOR_BLUE): BlockBehaviour.Properties {

@@ -29,6 +29,17 @@
     ], "subtitle": "plantz.subtitles.item.balloon.pop"
   },
 
+  "item.roller_skates.grind": {
+    "sounds": [{ "name": "plantz:item/roller_skates/railgrind", "volume": 1.0, "pitch": 1.0}], "subtitle": "plantz.subtitles.item.roller_skates.grind"
+  },
+  "item.roller_skates.grind_start": {
+    "sounds": [
+      { "name": "plantz:item/roller_skates/railgrind_start_01", "volume": 1.0, "pitch": 1.0},
+      { "name": "plantz:item/roller_skates/railgrind_start_02", "volume": 1.0, "pitch": 1.0},
+      { "name": "plantz:item/roller_skates/railgrind_start_03", "volume": 1.0, "pitch": 1.0}
+    ], "subtitle": "plantz.subtitles.item.roller_skates.grind_start"
+  },
+
   "entity.projectile.hit_paper": {
     "sounds": [
       { "name": "plantz:projectile/hit_paper1", "volume": 1.0},
@@ -71,6 +82,48 @@
     ], "subtitle": "plantz.subtitles.projectile.missile.explode"
   },
 
+  "entity.sun.pickup": {
+    "sounds": [
+      { "name": "plantz:entity/sun/pickup_01", "volume": 1.0},
+      { "name": "plantz:entity/sun/pickup_02", "volume": 1.0},
+      { "name": "plantz:entity/sun/pickup_03", "volume": 1.0}
+    ], "subtitle": "plantz.subtitles.entity.sun.pickup"
+  },
+
+  "entity.plant.glow": {
+    "sounds": [
+      { "name": "plantz:entity/plant/shine_01", "volume": 1.0},
+      { "name": "plantz:entity/plant/shine_02", "volume": 1.0},
+      { "name": "plantz:entity/plant/shine_03", "volume": 1.0},
+      { "name": "plantz:entity/plant/shine_04", "volume": 1.0},
+      { "name": "plantz:entity/plant/shine_05", "volume": 1.0},
+      { "name": "plantz:entity/plant/shine_06", "volume": 1.0},
+      { "name": "plantz:entity/plant/shine_07", "volume": 1.0}
+    ], "subtitle": "plantz.subtitles.entity.plant.glow"
+  },
+
+  "entity.plant.generate_sun": {
+    "sounds": [
+      { "name": "plantz:entity/plant/generate_sun_01", "volume": 1.0},
+      { "name": "plantz:entity/plant/generate_sun_02", "volume": 1.0},
+      { "name": "plantz:entity/plant/generate_sun_03", "volume": 1.0},
+      { "name": "plantz:entity/plant/generate_sun_04", "volume": 1.0}
+    ], "subtitle": "plantz.subtitles.entity.plant.generate_sun"
+  },
+
+  "entity.plant.hurt": {
+    "sounds": [
+      { "name": "plantz:entity/plant/hurt_01", "volume": 1.0 },
+      { "name": "plantz:entity/plant/hurt_02", "volume": 1.0 },
+      { "name": "plantz:entity/plant/hurt_03", "volume": 1.0 },
+      { "name": "plantz:entity/plant/hurt_04", "volume": 1.0 }
+    ], "subtitle": "plantz.subtitles.entity.plant.hurt"
+  },
+
+  "entity.plant.create_sun": {
+    "sounds": [{ "name": "plantz:entity/plant/shine1", "volume": 1.0, "pitch": 1.0 }], "subtitle": "plantz.subtitles.entity.plant.create_sun"
+  },
+
   "entity.chomper.attack": {
     "sounds": [{ "name": "mob/evocation_illager/fangs", "volume": 1.0, "pitch": 0.8 }], "subtitle": "plantz.subtitles.entity.chomper.attack"
   },
@@ -80,6 +133,32 @@
   },
   "entity.scaredyshroom.hide": {
     "sounds": [{ "name": "plantz:entity/plant/scaredyshroom/hide", "volume": 1.0, "pitch": 1.2 }], "subtitle": "plantz.subtitles.entity.scaredyshroom.hide"
+  },
+
+  "entity.bonkchoy.windup": {
+    "sounds": [
+      { "name": "plantz:entity/plant/bonkchoy/hardpunch_windup_01", "volume": 0.3, "pitch": 1.2 },
+      { "name": "plantz:entity/plant/bonkchoy/hardpunch_windup_02", "volume": 0.3, "pitch": 1.2 },
+      { "name": "plantz:entity/plant/bonkchoy/hardpunch_windup_03", "volume": 0.3, "pitch": 1.2 }
+    ], "subtitle": "plantz.subtitles.entity.bonkchoy.windup"
+  },
+
+  "entity.bonkchoy.hardpunch": {
+    "sounds": [
+      { "name": "plantz:entity/plant/bonkchoy/hardpunch_impact_01", "volume": 1.5, "pitch": 1.0 },
+      { "name": "plantz:entity/plant/bonkchoy/hardpunch_impact_02", "volume": 1.5, "pitch": 1.0 },
+      { "name": "plantz:entity/plant/bonkchoy/hardpunch_impact_03", "volume": 1.5, "pitch": 1.0 }
+    ], "subtitle": "plantz.subtitles.entity.bonkchoy.hardpunch"
+  },
+
+  "entity.bonkchoy.lightpunch": {
+    "sounds": [
+      { "name": "plantz:entity/plant/bonkchoy/lightpunch_impact_01", "volume": 1.0, "pitch": 1.0 },
+      { "name": "plantz:entity/plant/bonkchoy/lightpunch_impact_02", "volume": 1.0, "pitch": 1.0 },
+      { "name": "plantz:entity/plant/bonkchoy/lightpunch_impact_03", "volume": 1.0, "pitch": 1.0 },
+      { "name": "plantz:entity/plant/bonkchoy/lightpunch_impact_04", "volume": 1.0, "pitch": 1.0 },
+      { "name": "plantz:entity/plant/bonkchoy/lightpunch_impact_05", "volume": 1.0, "pitch": 1.0 }
+    ], "subtitle": "plantz.subtitles.entity.bonkchoy.lightpunch"
   },
 
   "entity.potatomine.explode": {
@@ -427,6 +506,10 @@
     "sounds": [{ "name": "plantz:event/taco_reward", "volume": 1.0, "pitch": 1.0  }], "subtitle": "plantz.subtitles.event.raid.taco_reward"
   },
 
+  "music.gnome_space": {
+    "sounds": [{ "name": "plantz:music/raid/low", "volume": 1.0, "pitch": 1.0 }], "subtitle": "plantz.subtitles.music.gnome_space"
+  },
+
   "music.raid.low": {
     "sounds": [{ "name": "plantz:music/raid/loon_griefers_low", "volume": 1.0, "pitch": 1.0 }], "subtitle": "plantz.subtitles.music.raid.low"
   },
@@ -442,11 +525,14 @@
   "music.raid.halftime": {
     "sounds": [{ "name": "plantz:music/raid/loon_griefers_medium", "volume": 1.0, "pitch": 1.0 }], "subtitle": "plantz.subtitles.music.raid.halftime"
   },
+  "music.raid.disco": {
+    "sounds": [{ "name": "plantz:music/raid/loon_griefers_medium", "volume": 1.0, "pitch": 1.0 }], "subtitle": "plantz.subtitles.music.raid.disco"
+  },
   "music.raid.winter": {
     "sounds": [{ "name": "plantz:music/raid/loon_griefers_high", "volume": 1.0, "pitch": 1.0 }], "subtitle": "plantz.subtitles.music.raid.winter"
   },
   "music.raid.zomboween": {
-    "sounds": [{ "name": "plantz:music/raid/loon_griefers_high", "volume": 1.0, "pitch": 1.0 }], "subtitle": "plantz.subtitles.music.raid.zomboween"
+    "sounds": [{ "name": "plantz:music/raid/loon_griefers_zomboween", "volume": 1.0, "pitch": 1.0 }], "subtitle": "plantz.subtitles.music.raid.zomboween"
   },
   "music.raid.pirate": {
     "sounds": [{ "name": "plantz:music/raid/loon_griefers_high", "volume": 1.0, "pitch": 1.0 }], "subtitle": "plantz.subtitles.music.raid.pirate"

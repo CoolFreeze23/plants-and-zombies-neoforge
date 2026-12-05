@@ -12,6 +12,7 @@ import net.minecraft.client.resources.model.ModelResourceLocation
 import net.minecraft.core.Direction
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.nbt.CompoundTag
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.RandomSource
 import net.minecraft.world.entity.EntityType
@@ -65,11 +66,33 @@ object PlantIconItemModel {
         return ResourceLocation.fromNamespaceAndPath(id.namespace, "item/plant_icon/${id.path}")
     }
 
+    /** Entity data keys whose string value selects an icon variant, e.g. `plant_icon/marigold/red`. Add more keys to extend. */
+    val VARIANT_KEYS = listOf("color")
+
+    /** Finds every variant model under `models/item/plant_icon/<plant>/`. */
+    fun variantIdsFor(type: EntityType<*>): List<ResourceLocation> {
+        val base = overlayIdFor(type)
+        val prefix = "models/${base.path}"
+        return Minecraft.getInstance().resourceManager
+            .listResources(prefix) { it.path.endsWith(".json") }.keys
+            .filter { it.namespace == base.namespace && it.path.startsWith("$prefix/") }
+            .map { ResourceLocation.fromNamespaceAndPath(it.namespace, it.path.removePrefix("models/").removeSuffix(".json")) }
+    }
+
+    fun variantIdFor(type: EntityType<*>, data: CompoundTag): ResourceLocation {
+        val base = overlayIdFor(type)
+        val name = VARIANT_KEYS.firstNotNullOfOrNull { key -> data.getString(key).takeIf { it.isNotEmpty() } }
+        return ResourceLocation.fromNamespaceAndPath(base.namespace, "${base.path}/${name ?: BuiltInRegistries.ENTITY_TYPE.getKey(type).path}")
+    }
+
     private fun standalone(id: ResourceLocation) = ModelResourceLocation.standalone(id)
 
     /** `ModelEvent.RegisterAdditional`: bake the plant icons and the glove layers as standalone models. */
     fun registerAdditionalModels(event: ModelEvent.RegisterAdditional) {
-        for (type in plantEntityTypes()) event.register(standalone(overlayIdFor(type)))
+        for (type in plantEntityTypes()) {
+            event.register(standalone(overlayIdFor(type)))
+            variantIdsFor(type).forEach { event.register(standalone(it)) }
+        }
         for (id in listOf(GLOVE_GRAB, GLOVE_GRAB_OVERLAY, GLOVE_THIRDPERSON)) event.register(standalone(id))
     }
 
@@ -77,11 +100,15 @@ object PlantIconItemModel {
     fun modifyBakingResult(event: ModelEvent.ModifyBakingResult) {
         val models = event.models
         val icons = HashMap<EntityType<*>, BakedModel>()
-        for (type in plantEntityTypes()) models[standalone(overlayIdFor(type))]?.let { icons[type] = it }
+        val variantIcons = HashMap<ResourceLocation, BakedModel>()
+        for (type in plantEntityTypes()) {
+            models[standalone(overlayIdFor(type))]?.let { icons[type] = it }
+            for (id in variantIdsFor(type)) models[standalone(id)]?.let { variantIcons[id] = it }
+        }
 
         val seedKey = ModelResourceLocation.inventory(SEED_PACKET)
         models[seedKey]?.let { base ->
-            models[seedKey] = IconHolderModel(base, icons, layers = { icon -> listOf(base, icon) })
+            models[seedKey] = IconHolderModel(base, icons, variantIcons, layers = { icon -> listOf(base, icon) })
         }
 
         val gloveKey = ModelResourceLocation.inventory(GARDENING_GLOVE)
@@ -91,7 +118,7 @@ object PlantIconItemModel {
         val thirdPerson = models[standalone(GLOVE_THIRDPERSON)]
         if (gloveBase != null && grab != null && grabOverlay != null && thirdPerson != null) {
             models[gloveKey] = IconHolderModel(
-                gloveBase, icons,
+                gloveBase, icons, variantIcons,
                 layers = { icon -> listOf(grab, icon, grabOverlay) },
                 thirdPerson = thirdPerson,
                 iconlessLayers = listOf(grab, grabOverlay),
@@ -105,6 +132,12 @@ object PlantIconItemModel {
         return EntityType.by(data.unsafe).orElse(null)
     }
 
+    private fun iconFor(stack: ItemStack, type: EntityType<*>, icons: Map<EntityType<*>, BakedModel>, variants: Map<ResourceLocation, BakedModel>): BakedModel? {
+        @Suppress("DEPRECATION")
+        val data = stack.get(DataComponents.ENTITY_DATA)?.unsafe ?: CompoundTag()
+        return variants[variantIdFor(type, data)] ?: variants[variantIdFor(type, CompoundTag())] ?: icons[type]
+    }
+
     /**
      * The item's top-level model. Without a plant in the stack it renders the original model; with one,
      * a [CompositeModel] of [layers].
@@ -112,23 +145,24 @@ object PlantIconItemModel {
     private class IconHolderModel(
         base: BakedModel,
         private val icons: Map<EntityType<*>, BakedModel>,
+        private val variants: Map<ResourceLocation, BakedModel>,
         private val layers: (icon: BakedModel) -> List<BakedModel>,
         private val thirdPerson: BakedModel? = null,
         iconlessLayers: List<BakedModel>? = null,
     ) : BakedModelWrapper<BakedModel>(base) {
-        private val composites = ConcurrentHashMap<EntityType<*>, CompositeModel>()
+        private val composites = ConcurrentHashMap<BakedModel, CompositeModel>()
         private val iconless: CompositeModel? = iconlessLayers?.let { CompositeModel(it, thirdPerson) }
 
         private val overrides = object : ItemOverrides() {
             override fun resolve(model: BakedModel, stack: ItemStack, level: ClientLevel?, entity: LivingEntity?, seed: Int): BakedModel? {
                 val type = plantTypeOf(stack)
-                val icon = if (type != null) icons[type] else null
+                val icon = if (type != null) iconFor(stack, type, icons, variants) else null
                 if (type == null || icon == null) {
                     // 26.1 glove: has_component(entity_data) picks the grab layers even without a known icon
                     if (stack.has(DataComponents.ENTITY_DATA) && iconless != null) return iconless
                     return originalModel
                 }
-                return composites.computeIfAbsent(type) { CompositeModel(layers(icon), thirdPerson) }
+                return composites.computeIfAbsent(icon) { CompositeModel(layers(icon), thirdPerson) }
             }
         }
 

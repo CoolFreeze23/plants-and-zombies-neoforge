@@ -18,6 +18,8 @@ import joshxviii.plantz.PazLootTables
 import joshxviii.plantz.item.component.LetterDataComponent
 import joshxviii.plantz.inventory.LetterMenu
 import joshxviii.plantz.PazBlocks
+import joshxviii.plantz.PazConfig
+import joshxviii.plantz.PazPoiTypes
 import joshxviii.plantz.PazComponents
 import joshxviii.plantz.PazCreativeTabs
 import joshxviii.plantz.PazEffects
@@ -36,10 +38,10 @@ import joshxviii.plantz.block.TimeMachineState
 import joshxviii.plantz.block.entity.FlagBlockEntity
 import joshxviii.plantz.block.entity.MailCollectionBoxEntity
 import joshxviii.plantz.block.entity.MailboxBlockEntity
-import joshxviii.plantz.block.entity.MailboxManager
+import joshxviii.plantz.api.MailboxManager
 import joshxviii.plantz.block.entity.SunBatteryBlockEntity
 import joshxviii.plantz.block.entity.TimeMachineBlockEntity
-import joshxviii.plantz.block.entity.getMailboxMailQueue
+import joshxviii.plantz.api.getMailboxMailQueue
 import joshxviii.plantz.entity.plant.Plant
 import joshxviii.plantz.entity.projectile.PaintBall
 import joshxviii.plantz.entity.projectile.ThrownSunBottle
@@ -303,6 +305,9 @@ object BlockItemGameTests {
     @JvmStatic
     @GameTest(template = PLATFORM, batch = BATCH, timeoutTicks = 140)
     fun timeMachineRunsOnSunAndRedstone(helper: GameTestHelper) {
+        // the time machine only runs with the server option "enableExperimentalFeatures" (off by default)
+        val experimental = PazConfig.server.enableExperimentalFeatures
+        PazConfig.server = PazConfig.server.copy(enableExperimentalFeatures = true)
         val pos = BlockPos(5, 2, 5)
         helper.setBlock(pos, PazBlocks.TIME_MACHINE)
         val player = helper.mockPlayer(Vec3(5.5, 2.0, 8.5))
@@ -328,6 +333,7 @@ object BlockItemGameTests {
                 helper.assertBlockProperty(pos, TimeMachineBlock.STATE, TimeMachineState.BATTERY)
                 helper.level.destroyBlock(helper.absolutePos(pos), false)
                 helper.assertItemEntityPresent(PazItems.SUN_BATTERY, pos, 2.0)
+                PazConfig.server = PazConfig.server.copy(enableExperimentalFeatures = experimental)
             }
             .thenSucceed()
     }
@@ -340,8 +346,8 @@ object BlockItemGameTests {
     fun flagHealthResetAndOmen(helper: GameTestHelper) {
         val healing = BlockPos(3, 2, 3)
         val dying = BlockPos(11, 2, 11)
-        helper.setBlock(healing, PazBlocks.BRAINZ_FLAG)
-        helper.setBlock(dying, PazBlocks.PLANTZ_FLAG)
+        helper.setBlock(healing, PazBlocks.BRAINZ_FLAG_BLOCK)
+        helper.setBlock(dying, PazBlocks.PLANTZ_FLAG_BLOCK)
         val player = helper.mockPlayer(Vec3(11.5, 2.0, 8.5))
         player.addEffect(MobEffectInstance(MobEffects.BAD_OMEN, 1200, 1))
 
@@ -352,8 +358,8 @@ object BlockItemGameTests {
 
         helper.startSequence()
             .thenExecuteAfter(2) {
-                helper.assertBlockNotPresent(PazBlocks.PLANTZ_FLAG, dying)
-                helper.assertItemEntityPresent(PazBlocks.BRAINZ_FLAG.asItem(), dying, 2.0)
+                helper.assertBlockNotPresent(PazBlocks.PLANTZ_FLAG_BLOCK, dying)
+                helper.assertItemEntityPresent(PazBlocks.BRAINZ_FLAG_BLOCK.asItem(), dying, 2.0)
                 helper.check(player.hasEffect(PazEffects.ZOMBIE_OMEN) && !player.hasEffect(MobEffects.BAD_OMEN)) { "bad omen not replaced" }
                 helper.check(player.getEffect(PazEffects.ZOMBIE_OMEN)?.amplifier == 1) { "omen level lost" }
             }
@@ -519,7 +525,7 @@ object BlockItemGameTests {
         use(ItemStack(PazItems.DUCKY_TUBE))
         helper.check(player.getItemBySlot(EquipmentSlot.LEGS).`is`(PazItems.DUCKY_TUBE)) { "ducky tube not on the legs" }
 
-        val flag = ItemStack(PazBlocks.BRAINZ_FLAG)
+        val flag = ItemStack(PazBlocks.BRAINZ_FLAG_BLOCK)
         use(flag)
         helper.check(player.getItemBySlot(EquipmentSlot.OFFHAND).isEmpty) { "flag equipped by right-click" }
         helper.check(player.getEquipmentSlotForItem(flag) == EquipmentSlot.OFFHAND) { "flag slot ${player.getEquipmentSlotForItem(flag)}" }
@@ -552,7 +558,7 @@ object BlockItemGameTests {
         flagStand.isShowArms = true // armor stands only hold items with arms
         for ((pos, stack) in listOf(
             helmetDispenser to ItemStack(PazItems.FOOTBALL_HELMET),
-            flagDispenser to ItemStack(PazBlocks.PLANTZ_FLAG),
+            flagDispenser to ItemStack(PazBlocks.PLANTZ_FLAG_BLOCK),
             eggDispenser to ItemStack(PazItems.BROWN_COAT_SPAWN_EGG),
         )) {
             helper.setBlock(pos, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.EAST))
@@ -561,7 +567,7 @@ object BlockItemGameTests {
         }
         helper.succeedWhen {
             helper.check(stand.getItemBySlot(EquipmentSlot.HEAD).`is`(PazItems.FOOTBALL_HELMET)) { "helmet not dispensed onto the armor stand" }
-            helper.check(flagStand.getItemBySlot(EquipmentSlot.OFFHAND).`is`(PazBlocks.PLANTZ_FLAG.asItem())) { "flag not dispensed into the off hand" }
+            helper.check(flagStand.getItemBySlot(EquipmentSlot.OFFHAND).`is`(PazBlocks.PLANTZ_FLAG_BLOCK.asItem())) { "flag not dispensed into the off hand" }
             helper.check(helper.entitiesNear(Zombie::class.java, eggDispenser.east(), 8.0).any { it.type == PazEntities.BROWN_COAT }) {
                 "spawn egg not dispensed: dispenser holds ${helper.getBlockEntity<DispenserBlockEntity>(eggDispenser).getItem(0)}"
             }
@@ -625,19 +631,24 @@ object BlockItemGameTests {
     @JvmStatic
     @GameTest(template = PLATFORM, batch = BATCH)
     fun registrationsFuelAndCreativeTab(helper: GameTestHelper) {
-        helper.check(ItemStack(PazItems.SUN).getBurnTime(RecipeType.SMELTING) == 100) { "sun burn time" }
+        helper.check(ItemStack(PazItems.SUN).getBurnTime(RecipeType.SMELTING) == 50) { "sun burn time" }
         helper.check(ItemStack(PazItems.NEWSPAPER).getBurnTime(RecipeType.SMELTING) == 200) { "newspaper burn time" }
         helper.check(AbstractFurnaceBlockEntity.isFuel(ItemStack(PazItems.SUN))) { "sun is not fuel" }
 
-        helper.check(PoiTypes.forState(PazBlocks.PLANTZ_FLAG.defaultBlockState()).map { it.value() == PazBlocks.PLANTZ_FLAG_POI }.orElse(false)) { "plantz flag POI" }
-        helper.check(PoiTypes.forState(PazBlocks.SUN_BATTERY_BLOCK.defaultBlockState()).map { it.value() == PazBlocks.SUN_BATTERY_POI }.orElse(false)) { "sun battery POI" }
+        helper.check(PoiTypes.forState(PazBlocks.PLANTZ_FLAG_BLOCK.defaultBlockState()).map { it.`is`(PazPoiTypes.PLANTZ_FLAG) }.orElse(false)) { "plantz flag POI" }
+        helper.check(PoiTypes.forState(PazBlocks.SUN_BATTERY_BLOCK.defaultBlockState()).map { it.`is`(PazPoiTypes.SUN_BATTERY) }.orElse(false)) { "sun battery POI" }
 
-        val tab = PazCreativeTabs.PAZ_TAB
-        tab.buildContents(CreativeModeTab.ItemDisplayParameters(helper.level.enabledFeatures(), false, helper.level.registryAccess()))
-        val items = tab.displayItems.toList()
-        helper.check(items.firstOrNull()?.let { SeedPacketItem.typeFromStack(it) } == PazEntities.SUNFLOWER) { "tab starts with ${items.firstOrNull()}" }
+        // split item tabs are the default: items in the main tab, seed packets in their own
+        fun contents(tab: CreativeModeTab): List<ItemStack> {
+            tab.buildContents(CreativeModeTab.ItemDisplayParameters(helper.level.enabledFeatures(), false, helper.level.registryAccess()))
+            return tab.displayItems.toList()
+        }
+        val items = contents(PazCreativeTabs.PAZ_TAB)
+        helper.check(items.firstOrNull()?.`is`(PazItems.SUN) == true) { "item tab starts with ${items.firstOrNull()}" }
         helper.check(items.any { it.`is`(PazItems.WATERING_CAN) } && items.any { it.`is`(PazBlocks.MAIL_COLLECTION_BOX.asItem()) }) { "tab misses items" }
-        helper.check(items.count { it.`is`(PazItems.SEED_PACKET) } == 31) { "tab has ${items.count { it.`is`(PazItems.SEED_PACKET) }} seed packets" }
+        val plants = contents(PazCreativeTabs.PLANT_TAB)
+        helper.check(plants.firstOrNull()?.let { SeedPacketItem.typeFromStack(it) } == PazEntities.SUNFLOWER) { "plant tab starts with ${plants.firstOrNull()}" }
+        helper.check(plants.any { SeedPacketItem.typeFromStack(it) == PazEntities.SQUASH }) { "plant tab misses the squash" }
         helper.succeed()
     }
 

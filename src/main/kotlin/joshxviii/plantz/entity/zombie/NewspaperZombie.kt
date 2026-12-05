@@ -1,16 +1,13 @@
 package joshxviii.plantz.entity.zombie
 
 import joshxviii.plantz.PazItems
-import joshxviii.plantz.PazSounds
 import joshxviii.plantz.PazTags
 import joshxviii.plantz.pazResource
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvent
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.tags.TagKey
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.DifficultyInstance
-import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.*
 import net.minecraft.world.entity.ai.attributes.AttributeModifier
 import net.minecraft.world.entity.ai.attributes.Attributes
@@ -40,20 +37,20 @@ class NewspaperZombie(type: EntityType<out NewspaperZombie>, level: Level) : Paz
     }
 
     fun removeAngerBoost() {
-        getAttribute(Attributes.MOVEMENT_SPEED)!!.let {
+        getAttribute(Attributes.MOVEMENT_SPEED)?.let {
             if (it.hasModifier(ANGRY_BONUS_ID)) it.removeModifier(ANGRY_BONUS_ID)
         }
-        getAttribute(Attributes.ATTACK_DAMAGE)!!.let {
+        getAttribute(Attributes.ATTACK_DAMAGE)?.let {
             if (it.hasModifier(ANGRY_BONUS_ID)) it.removeModifier(ANGRY_BONUS_ID)
         }
         setCanBreakDoors(false)
     }
 
     fun applyAngerBoost() {
-        getAttribute(Attributes.MOVEMENT_SPEED)!!.let {
+        getAttribute(Attributes.MOVEMENT_SPEED)?.let {
             if (!it.hasModifier(ANGRY_BONUS_ID)) it.addTransientModifier(AttributeModifier(ANGRY_BONUS_ID, 0.11, AttributeModifier.Operation.ADD_VALUE))
         }
-        getAttribute(Attributes.ATTACK_DAMAGE)!!.let {
+        getAttribute(Attributes.ATTACK_DAMAGE)?.let {
             if (!it.hasModifier(ANGRY_BONUS_ID)) it.addTransientModifier(AttributeModifier(ANGRY_BONUS_ID, 2.0, AttributeModifier.Operation.ADD_VALUE))
         }
         setCanBreakDoors(true)

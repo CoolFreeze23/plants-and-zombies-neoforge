@@ -6,17 +6,49 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "plantz:taco",
-          "weight": 30,
+          "name": "plantz:brain",
+          "weight": 1,
           "functions": [
             {
               "function": "minecraft:set_count",
               "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 5
+              }
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.4
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "plantz:taco",
+          "weight": 28,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
                 "min": 12,
                 "max": 24
               }
             }
           ]
+        },
+        {
+          "type": "minecraft:loot_table",
+          "value": "plantz:marigold_colors",
+          "weight": 6
         },
         {
           "type": "minecraft:loot_table",

@@ -1,5 +1,4 @@
 {
-  "type": "minecraft:entity",
   "pools": [
     {
       "rolls": 1,
@@ -8,7 +7,7 @@
         {
           "type": "minecraft:item",
           "name": "plantz:seed_packet",
-          "weight": 1,
+          "weight": 3,
           "functions": [
             {
               "function": "minecraft:set_components",
@@ -31,7 +30,7 @@
         },
         {
           "condition": "minecraft:random_chance",
-          "chance": 0.12
+          "chance": 0.08
         }
       ]
     }

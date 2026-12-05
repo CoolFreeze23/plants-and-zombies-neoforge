@@ -3,8 +3,8 @@ package joshxviii.plantz.model.plants;
 import joshxviii.plantz.compat.client.animation.KeyframeAnimation;
 
 import joshxviii.plantz.animation.plants.WallNutAnimation;
+import joshxviii.plantz.renderer.RenderingUtilsKt;
 import joshxviii.plantz.renderer.entity.plant.PlantRenderState;
-import joshxviii.plantz.renderer.entity.plant.WallNutRenderState;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -45,6 +45,8 @@ public class WallNutModel extends PlantModel {
 				.texOffs(59, 37).addBox(-6.0F, -18.0F, -6.0F, 12.0F, 3.0F, 12.0F, new CubeDeformation(0.0F))
 				.texOffs(59, 54).addBox(-6.0F, -2.0F, -6.0F, 12.0F, 2.0F, 12.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, 9.0F, 0.0F));
 
+		PartDefinition locator_hat = body.addOrReplaceChild("locator_hat", CubeListBuilder.create(), PartPose.offset(0.0F, -16.5F, 0.0F));
+
 		PartDefinition inner = body.addOrReplaceChild("inner", CubeListBuilder.create().texOffs(3, 37).addBox(-6.0F, -15.0F, -6.0F, 12.0F, 12.0F, 12.0F, new CubeDeformation(0.0F))
 				.texOffs(67, 2).addBox(-5.0F, -17.0F, -5.0F, 10.0F, 2.0F, 10.0F, new CubeDeformation(0.0F))
 				.texOffs(67, 16).addBox(-5.0F, -3.0F, -5.0F, 10.0F, 2.0F, 10.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, 0.0F, 0.0F));
@@ -54,17 +56,17 @@ public class WallNutModel extends PlantModel {
 
 	@Override
 	public void setupAnim(@NotNull PlantRenderState state) {
-		if (!(state instanceof WallNutRenderState wallNutState)) return;
 		super.setupAnim(state);
+		RenderingUtilsKt.scale(locator_hat, 1.25f);
 
 		roll.xRot = 0.0F;
 		roll.yRot = 0.0F;
 		roll.zRot = 0.0F;
 
-		Quaternionf q = wallNutState.getRollRotation();
+		Quaternionf q = state.getRollRotation();
 
-		if (wallNutState.isRolling()) ModelCompatUtils.rotateBy(roll, q);
+		if (state.isRolling()) ModelCompatUtils.rotateBy(roll, q);
 
-		body.yRot += wallNutState.yRot * Mth.DEG_TO_RAD;
+		body.yRot += state.yRot * Mth.DEG_TO_RAD;
 	}
 }

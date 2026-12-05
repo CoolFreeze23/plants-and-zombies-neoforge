@@ -7,6 +7,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType
+import joshxviii.plantz.PazPoiTypes.PLANTZ_FLAG
 import joshxviii.plantz.effect.ZombieOmenMobEffect
 import joshxviii.plantz.raid.BossType
 import joshxviii.plantz.raid.WaveType
@@ -25,7 +26,7 @@ import net.minecraft.network.chat.Style
 import net.minecraft.world.entity.ai.village.poi.PoiManager
 
 object PazCommands {
-    const val HELP_URL = "https://discord.gg/xxUrJuFJUz"
+    val HELP_URL = Component.translatable("commands.plantz.help.url")
 
     private val NO_FLAG = SimpleCommandExceptionType(Component.translatable("commands.plantz.raid.start.no_flag"))
     private val RAID_NOT_STARTED = SimpleCommandExceptionType(Component.translatable("commands.plantz.raid.start.failed"))
@@ -48,7 +49,7 @@ object PazCommands {
                         Commands.literal("start")
                             .executes { startRaid(it, 0) }
                             .then(
-                                Commands.argument("wave_count", IntegerArgumentType.integer(1, ZombieRaid.MAXIMUM_WAVE_COUNT))
+                                Commands.argument("wave_count", IntegerArgumentType.integer(1, 99))
                                     .executes { startRaid(it, IntegerArgumentType.getInteger(it, "wave_count")) }
                             )
                     )
@@ -72,11 +73,11 @@ object PazCommands {
     }
 
     private fun help(ctx: CommandContext<CommandSourceStack>): Int {
-        val link = Component.literal(HELP_URL).withStyle(
+        val link = HELP_URL.withStyle(
             Style.EMPTY
                 .withColor(ChatFormatting.AQUA)
                 .withUnderlined(true)
-                .withClickEvent(ClickEvent(ClickEvent.Action.OPEN_URL, HELP_URL))
+                .withClickEvent(ClickEvent(ClickEvent.Action.OPEN_URL, HELP_URL.string))
                 .withHoverEvent(HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("commands.plantz.help.hover")))
         )
         ctx.source.sendSuccess({ Component.translatable("commands.plantz.help", link) }, false)
@@ -96,7 +97,7 @@ object PazCommands {
 
         val raid = raids.createOrExtendZombieRaid(player, waveCount) ?: run {
             val flagNearby = level.poiManager.findClosest(
-                { it.value() == joshxviii.plantz.PazBlocks.PLANTZ_FLAG_POI },
+                { it.`is`(PLANTZ_FLAG) },
                 player.blockPosition(),
                 ZombieOmenMobEffect.MAX_FLAG_DISTANCE,
                 PoiManager.Occupancy.HAS_SPACE

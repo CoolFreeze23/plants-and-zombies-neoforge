@@ -18,9 +18,7 @@
         "player": {
           "equipment": {
             "head": {
-              "items": [
-                "plantz:cone"
-              ]
+              "items": "plantz:cone"
             }
           }
         }

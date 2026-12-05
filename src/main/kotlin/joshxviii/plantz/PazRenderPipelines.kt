@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.VertexFormat
 import joshxviii.plantz.compat.client.renderer.CompatRenderType
 import joshxviii.plantz.integration.PazIrisCompat
 import net.minecraft.Util
+import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.client.renderer.RenderStateShard
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.ShaderInstance
@@ -24,15 +25,18 @@ object PazRenderPipelines {
     private var paintOverlayShader: ShaderInstance? = null
     private var headMarkerShader: ShaderInstance? = null
     private var headMarkerOutlineShader: ShaderInstance? = null
+    private var timePortalShader: ShaderInstance? = null
 
     @JvmField val PAINT_OVERLAY_SHADER = RenderStateShard.ShaderStateShard { paintOverlayShader }
     @JvmField val HEAD_MARKER_SHADER = RenderStateShard.ShaderStateShard { headMarkerShader }
     @JvmField val HEAD_MARKER_OUTLINE_SHADER = RenderStateShard.ShaderStateShard { headMarkerOutlineShader }
+    @JvmField val TIME_PORTAL_SHADER = RenderStateShard.ShaderStateShard { timePortalShader }
 
     fun registerShaders(event: RegisterShadersEvent) {
         event.registerShader(ShaderInstance(event.resourceProvider, pazResource("paint_overlay"), DefaultVertexFormat.NEW_ENTITY)) { paintOverlayShader = it }
         event.registerShader(ShaderInstance(event.resourceProvider, pazResource("head_marker"), DefaultVertexFormat.NEW_ENTITY)) { headMarkerShader = it }
         event.registerShader(ShaderInstance(event.resourceProvider, pazResource("head_marker_outline"), DefaultVertexFormat.NEW_ENTITY)) { headMarkerOutlineShader = it }
+        event.registerShader(ShaderInstance(event.resourceProvider, pazResource("time_portal"), DefaultVertexFormat.POSITION_TEX_COLOR)) { timePortalShader = it }
     }
 
     /** Texture unit of the paint noise (26.1 `Sampler1`); units 1 and 2 are the overlay and lightmap here. */
@@ -117,6 +121,45 @@ object PazRenderPipelines {
                 .setShaderState(HEAD_MARKER_SHADER)
                 .setTextureState(RenderStateShard.TextureStateShard(texture, false, false))
                 .setCullState(RenderStateShard.NO_CULL)
+                .createCompositeState(false)
+        )
+    }
+
+    /**
+     * 26.3 `TIME_PORTAL`: the swirling portal of the time machine (shader `plantz:time_portal`, Sampler0 background +
+     * Sampler1 foreground, POSITION_TEX_COLOR quads, fog and game time, translucent, default depth and cull).
+     * Iris: 26.3 assigned it to Iris' translucent-particle program; with a shader pack active this uses the vanilla
+     * particle shader (which Iris replaces) on the background texture instead.
+     */
+    @JvmStatic
+    fun timePortal(background: ResourceLocation, foreground: ResourceLocation): RenderType =
+        if (PazIrisCompat.isShaderPackInUse()) TIME_PORTAL_IRIS_TYPES.apply(background)
+        else TIME_PORTAL_TYPES.apply(background to foreground)
+
+    private val TIME_PORTAL_TYPES: Function<Pair<ResourceLocation, ResourceLocation>, RenderType> = Util.memoize { (background, foreground) ->
+        CompatRenderType.create(
+            "plantz_time_portal", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536, false, true,
+            RenderType.CompositeState.builder()
+                .setShaderState(TIME_PORTAL_SHADER)
+                .setTextureState(
+                    RenderStateShard.MultiTextureStateShard.builder()
+                        .add(background, false, false)
+                        .add(foreground, false, false)
+                        .build()
+                )
+                .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                .createCompositeState(false)
+        )
+    }
+
+    private val TIME_PORTAL_IRIS_TYPES: Function<ResourceLocation, RenderType> = Util.memoize { texture: ResourceLocation ->
+        CompatRenderType.create(
+            "plantz_time_portal_iris", DefaultVertexFormat.PARTICLE, VertexFormat.Mode.QUADS, 1536, false, true,
+            RenderType.CompositeState.builder()
+                .setShaderState(RenderStateShard.ShaderStateShard(GameRenderer::getParticleShader))
+                .setTextureState(RenderStateShard.TextureStateShard(texture, false, false))
+                .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                .setLightmapState(RenderStateShard.LIGHTMAP)
                 .createCompositeState(false)
         )
     }

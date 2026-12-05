@@ -1,10 +1,10 @@
 package joshxviii.plantz.block
 
-import com.mojang.serialization.MapCodec
 import com.mojang.serialization.codecs.RecordCodecBuilder
+import com.mojang.serialization.MapCodec
 import joshxviii.plantz.PazBlocks
 import joshxviii.plantz.block.entity.MailboxBlockEntity
-import joshxviii.plantz.block.entity.MailboxManager
+import joshxviii.plantz.api.MailboxManager
 import joshxviii.plantz.inventory.MailboxMenu
 import joshxviii.plantz.networking.MailboxListResponsePayload
 import net.neoforged.neoforge.network.PacketDistributor
@@ -37,18 +37,17 @@ import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
-import java.util.*
 
 class MailboxBlock(
     properties: Properties,
     val color: DyeColor = DyeColor.WHITE
 ) : BaseEntityBlock(properties) {
+    override fun codec(): MapCodec<out MailboxBlock> { return BLOCK_CODEC }
     // 1.21.1 BaseEntityBlock defaults to INVISIBLE; 26.1 renders the block model
     override fun getRenderShape(state: BlockState): RenderShape = RenderShape.MODEL
 
     companion object {
-        val CODEC: MapCodec<MailboxBlock> = RecordCodecBuilder.mapCodec { it.group(DyeColor.CODEC.fieldOf("color").forGetter { b -> b.color }, propertiesCodec()).apply(it) { color, properties -> MailboxBlock(properties, color) } }
-
+        val BLOCK_CODEC: MapCodec<MailboxBlock> = RecordCodecBuilder.mapCodec { it.group(DyeColor.CODEC.fieldOf("color").forGetter { b -> b.color }, propertiesCodec()).apply(it) { color, properties -> MailboxBlock(properties, color) } }
         val STATE: EnumProperty<MailboxState> = EnumProperty.create<MailboxState>("mailbox_state", MailboxState::class.java)
         val FACING: EnumProperty<Direction> = HorizontalDirectionalBlock.FACING
         val FACE: EnumProperty<AttachFace> = BlockStateProperties.ATTACH_FACE
@@ -58,7 +57,6 @@ class MailboxBlock(
         var SHAPES: MutableMap<Direction.Axis, VoxelShape> = PazShapes.rotateHorizontalAxis(SHAPE)
         var SHAPES_WALL: MutableMap<Direction, VoxelShape> = PazShapes.rotateHorizontal(SHAPE.move(0.0,0.25,0.125))
     }
-    override fun codec(): MapCodec<out MailboxBlock> { return CODEC }
 
     init {
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(FACE, AttachFace.FLOOR).setValue(WATERLOGGED, false).setValue(STATE, MailboxState.INACTIVE))

@@ -2,14 +2,11 @@ package joshxviii.plantz.item.component
 
 import com.mojang.serialization.Codec
 import com.mojang.serialization.codecs.RecordCodecBuilder
-import joshxviii.plantz.PazItems
-import joshxviii.plantz.PazSounds
 import joshxviii.plantz.PazTags
 import net.minecraft.ChatFormatting
-import net.minecraft.core.Holder
 import net.minecraft.core.HolderSet
-import net.minecraft.core.RegistryCodecs
 import net.minecraft.core.registries.Registries
+import net.minecraft.core.RegistryCodecs
 import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.network.chat.Component
 import net.minecraft.network.codec.ByteBufCodecs

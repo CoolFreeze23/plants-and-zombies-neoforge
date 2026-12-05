@@ -265,6 +265,14 @@
           "type": "plantz:pumpkin"
         }
       }
+    },
+    "plantz:squash": {
+      "trigger": "minecraft:tame_animal",
+      "conditions": {
+        "entity": {
+          "type": "plantz:squash"
+        }
+      }
     }
   },
   "sends_telemetry_event": false

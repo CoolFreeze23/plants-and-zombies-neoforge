@@ -14,6 +14,8 @@ import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.Mth
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.InteractionResult
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.*
 import net.minecraft.world.entity.Leashable.LeashData
@@ -22,12 +24,17 @@ import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.levelgen.Heightmap
 import net.minecraft.world.phys.Vec3
+import java.util.function.Predicate
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
+
+//TODO players can get kicked for flying when using balloons
+// gotta find out how to not let that happen
 class Balloon(
     type: EntityType<out Entity>,
     level: Level
@@ -114,6 +121,8 @@ class Balloon(
         yRotO = yRot
         xRotO = xRot
     }
+
+    // 26.3 interact() guard so the balloon never becomes a leash holder: 1.21.1 never moves held leashes onto an entity
 
     override fun tick() {
         super.tick()

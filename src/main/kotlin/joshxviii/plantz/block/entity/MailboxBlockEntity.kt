@@ -3,22 +3,25 @@ package joshxviii.plantz.block.entity
 import com.mojang.serialization.Codec
 import joshxviii.plantz.*
 import joshxviii.plantz.PazCompatSounds
+import joshxviii.plantz.api.getMailboxMailQueue
 import joshxviii.plantz.block.MailboxBlock.Companion.FACING
 import joshxviii.plantz.block.MailboxBlock.Companion.STATE
 import joshxviii.plantz.block.MailboxState
 import joshxviii.plantz.inventory.MailboxMenu
 import joshxviii.plantz.compat.menu.ExtendedMenuProvider
+import joshxviii.plantz.item.RewardLetterItem
 import joshxviii.plantz.raid.CompletedWave
 import joshxviii.plantz.raid.GardenHeroRewards
+import joshxviii.plantz.raid.WaveType
 import net.minecraft.core.BlockPos
 import net.minecraft.core.HolderLookup
 import net.minecraft.core.NonNullList
 import net.minecraft.core.component.DataComponentMap
 import net.minecraft.core.component.DataComponents
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.resources.ResourceKey
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket
-import net.minecraft.resources.ResourceKey
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundEvent
@@ -78,8 +81,10 @@ class MailboxBlockEntity(
                 val buffer = blockEntity.heroMailBuffer
                 if (buffer.isNotEmpty()) {// Hero Mail Rewards
                     if (blockEntity.ejectTimer % Mth.floor((HERO_MAIL_EJECT_DELAY+buffer.size)/buffer.size.toFloat()) == 0) buffer.getOrNull(blockEntity.heroMailIndex)?.let { reward ->
-                        blockEntity.getHeroMail(reward.type.lootTableFn(blockEntity.heroMailIndex)).forEach { item -> blockEntity.ejectItem(item) }
-
+                        if (reward.type == WaveType.DEFAULT) {// normal loot for regular waves
+                            blockEntity.getHeroMail(reward.type.lootTableFn(blockEntity.heroMailIndex)).forEach { item -> blockEntity.ejectItem(item) }
+                        }// letters for special waves
+                        else blockEntity.ejectItem(RewardLetterItem.create(reward, blockEntity.heroMailIndex))
                         if (reward.boss!=null) {
                             blockEntity.getHeroMail(PazLootTables.MAIL_REWARDS_BONUS).forEach { item -> blockEntity.ejectItem(item) }
                             blockEntity.confetti()
@@ -180,8 +185,7 @@ class MailboxBlockEntity(
             .withParameter(LootContextParams.ORIGIN, blockPos.center)
             .create(LootContextParamSets.CHEST)
         val lootTable: LootTable = level.server.reloadableRegistries().getLootTable(lootTable)
-        val items = lootTable.getRandomItems(params)
-        return items
+        return lootTable.getRandomItems(params)
     }
 
     private fun getDropPos(): Vec3 = Vec3.atLowerCornerOf(blockState.getValue(FACING).normal).scale(0.6).add(blockPos.center)

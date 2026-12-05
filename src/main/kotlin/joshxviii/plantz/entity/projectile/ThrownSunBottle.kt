@@ -2,6 +2,7 @@ package joshxviii.plantz.entity.projectile
 
 import joshxviii.plantz.PazEntities
 import joshxviii.plantz.PazItems
+import joshxviii.plantz.PazSounds
 import joshxviii.plantz.entity.Sun
 import joshxviii.plantz.entity.plant.unitVec3
 import net.minecraft.core.Position
@@ -40,6 +41,7 @@ class ThrownSunBottle(
     protected override fun onHit(hitResult: HitResult) {
         super.onHit(hitResult)
         val level = this.level()
+        playSound(PazSounds.PLANT_GENERATE_SUN, 0.2f, 1.5f)
         if (level is ServerLevel) {
             level.levelEvent(LevelEvent.PARTICLES_SPELL_POTION_SPLASH, blockPosition(), -79907)
             if (hitResult is BlockHitResult) {

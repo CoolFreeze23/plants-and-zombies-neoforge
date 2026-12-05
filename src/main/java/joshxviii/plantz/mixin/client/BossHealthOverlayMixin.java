@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 
 /**
  * @author Josh
- * Hides the zombie raid bars (ZombieRaidOverlay draws them). plantz$getAllEvents lives in BossHealthOverlayAccessor.
+ * Hides the zombie raid bars (ZombieRaidOverlay draws them).
  */
 @Mixin(BossHealthOverlay.class)
 public class BossHealthOverlayMixin {

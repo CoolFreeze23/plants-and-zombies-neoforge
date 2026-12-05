@@ -3,7 +3,6 @@ package joshxviii.plantz.entity.plant
 import joshxviii.plantz.PazConfig
 import joshxviii.plantz.PazCriteria
 import joshxviii.plantz.PazDamageTypes
-import joshxviii.plantz.PazSounds
 import joshxviii.plantz.PazTags
 import joshxviii.plantz.PazTags.EntityTypes.IGNORE_WALLNUT_COLLISION
 import joshxviii.plantz.PazTags.EntityTypes.WALLNUT_DEFLECTABLE
@@ -21,7 +20,6 @@ import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
-import net.minecraft.sounds.SoundSource
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
@@ -31,7 +29,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.ai.control.LookControl
 import net.minecraft.world.entity.monster.Zombie
-import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
@@ -40,42 +37,17 @@ import org.joml.Quaternionf
 
 open class WallNut(type: EntityType<out Plant>, level: Level) : Plant(type, level) {
 
-    companion object {
-        val ROLLING: EntityDataAccessor<Boolean> = SynchedEntityData.defineId<Boolean>(WallNut::class.java, EntityDataSerializers.BOOLEAN)
-        val ROLLING_ID: ResourceLocation = pazResource("rolling")
-        private const val ROLL_FRICTION = 0.99
-        private val KNOCK_BACK_MODIFIER = AttributeModifier(ROLLING_ID, 99.0, AttributeModifier.Operation.ADD_VALUE)
-        private val STEP_HEIGHT_MODIFIER = AttributeModifier(ROLLING_ID, 0.75, AttributeModifier.Operation.ADD_VALUE)
-    }
-
     private var rolledOverEntities: MutableSet<Int> = mutableSetOf()
 
-    var isRolling: Boolean
-        get() = this.entityData.get(ROLLING)
-        private set(value) { this.entityData.set(ROLLING, value) }
-
-    var rollRotation: Quaternionf = Quaternionf()
-
     fun roll(direction: Vec3 = Direction.fromYRot(yRot.toDouble()).unitVec3, power: Float = 0.51f) {
-        isRolling = true
+        rolling = true
         applyImpulse(direction, pow = power, uncertainty = 0.1f, ignoreResistance = true)
-        getAttribute(Attributes.KNOCKBACK_RESISTANCE)!!.let { if (!it.hasModifier(ROLLING_ID)) it.addTransientModifier(KNOCK_BACK_MODIFIER) }
-        getAttribute(Attributes.STEP_HEIGHT)!!.let { if (!it.hasModifier(ROLLING_ID)) it.addTransientModifier(STEP_HEIGHT_MODIFIER) }
     }
 
-    fun stopRoll() {
-        isRolling = false
-        //yBodyRot = Direction.getApproximateNearest(Vec3(cos(yBodyRot.toDouble() * Mth.DEG_TO_RAD), 0.0, sin(yBodyRot.toDouble() * Mth.DEG_TO_RAD))).unitVec3.toAngle()
-        deltaMovement = Vec3.ZERO
+    override fun stopRoll() {
+        super.stopRoll()
         applyGridClamp()
         resetRolledOverEntities()
-
-        getAttribute(Attributes.KNOCKBACK_RESISTANCE)!!.let {
-            if (it.hasModifier(ROLLING_ID)) it.removeModifier(ROLLING_ID)
-        }
-        getAttribute(Attributes.STEP_HEIGHT)!!.let {
-            if (it.hasModifier(ROLLING_ID)) it.removeModifier(ROLLING_ID)
-        }
     }
 
     fun resetRolledOverEntities() {
@@ -83,7 +55,6 @@ open class WallNut(type: EntityType<out Plant>, level: Level) : Plant(type, leve
     }
 
     override fun canLookAround(): Boolean = false
-    override fun clampToGrid(): Boolean = !isRolling && super.clampToGrid()
 
     override fun limitPistonMovement(vec: Vec3): Vec3 {
         val result = super.limitPistonMovement(vec)
@@ -91,38 +62,13 @@ open class WallNut(type: EntityType<out Plant>, level: Level) : Plant(type, leve
         return result
     }
 
-    override fun shouldDiscardFriction(): Boolean {
-        return isRolling || super.shouldDiscardFriction()
-    }
-
-    override fun tick() {
-        super.tick()
-        if (!isRolling) return
-        if (level() !is ServerLevel) return
-
-        val motion = deltaMovement
-        if (motion.horizontalDistance() > 1.0e-4) {
-            //yBodyRot = deltaMovement.normalize().toAngle() - 90
-            setDeltaMovement(
-                motion.x * ROLL_FRICTION,
-                motion.y,
-                motion.z * ROLL_FRICTION
-            )
-        }
-
-        if (deltaMovement.horizontalDistance() < 0.085 && leashHolder==null) stopRoll()
-    }
-
-    override fun getLookControl(): LookControl = noLookControl
-
     override fun isInvulnerableTo(source: DamageSource): Boolean {
-        if (isRolling && source.`is`(PazTags.DamageTypes.IGNORED_BY_ROLLING_NUT)) return true
+        if (rolling && source.`is`(PazTags.DamageTypes.IGNORED_BY_ROLLING_NUT)) return true
         return super.isInvulnerableTo(source)
     }
 
     override fun attackedWithGlove(attacker: LivingEntity, item: ItemStack, hand: InteractionHand) {
-        if (hasPumpkinArmor()) return
-        funnyBounce()
+        super.attackedWithGlove(attacker, item, hand)
         val direction = attacker.lookAngle.horizontal()
         roll(direction, power = 0.35f)
         GardeningGloveItem.hurtAndDropPlant(item, attacker, hand)
@@ -130,9 +76,9 @@ open class WallNut(type: EntityType<out Plant>, level: Level) : Plant(type, leve
 
     override fun doPush(entity: Entity) {
         super.doPush(entity)
-        if (isRolling && entity is LivingEntity && entity !is Plant) {
+        if (rolling && entity is LivingEntity && entity !is Plant) {
             val level = level() as? ServerLevel?: return
-            val source = this.damageSources().source(PazDamageTypes.PLANT, this, if (PazConfig.PLAYER_CREDIT_FOR_PLANT_KILLS) this.rootOwner else this)
+            val source = this.damageSources().source(PazDamageTypes.WALLNUT_BOWLING, this, if (PazConfig.PLAYER_CREDIT_FOR_PLANT_KILLS) this.rootOwner else this)
             val damage = knownSpeed.length().toFloat() * 7f * PLANT_DAMAGE.toFloat()
             if (entity.hurt(source, damage)) {
                 val vector = entity.position().subtract(position()).normalize()
@@ -146,30 +92,13 @@ open class WallNut(type: EntityType<out Plant>, level: Level) : Plant(type, leve
         }
     }
 
-    override fun defineSynchedData(entityData: SynchedEntityData.Builder) {
-        super.defineSynchedData(entityData)
-        entityData.define(ROLLING, false)
-    }
-
-    override fun addAdditionalSaveData(tag: CompoundTag) {
-        super.addAdditionalSaveData(tag)
-        val output = ValueOutput.of(tag, registryAccess())
-        output.putBoolean("plantz:IsRolling", isRolling)
-    }
-
-    override fun readAdditionalSaveData(tag: CompoundTag) {
-        super.readAdditionalSaveData(tag)
-        val input = ValueInput.of(tag, registryAccess())
-        isRolling = input.getBooleanOr("plantz:IsRolling", false)
-    }
-
     override fun attackGoals() {}
 
     // 26.1 canBeCollidedWith(other); mixin.EntityCollisionMixin passes the colliding entity on 1.21.1
     override fun canBeCollidedWith(): Boolean = canBeCollidedWith(null)
 
     fun canBeCollidedWith(other: Entity?): Boolean {
-        if (isRolling) return super.canBeCollidedWith()
+        if (rolling) return super.canBeCollidedWith()
 
         if (other?.type?.`is`(IGNORE_WALLNUT_COLLISION) == true) return false
         return isAlive && other != attachedEntity
@@ -186,7 +115,5 @@ open class WallNut(type: EntityType<out Plant>, level: Level) : Plant(type, leve
         super.actuallyHurt(source, damage)
     }
 
-    override fun canSurviveOn(block: BlockState): Boolean {
-        return true //super.canSurviveOn(block) || !block.getCollisionShape(level(), blockPosition().below()).isEmpty
-    }
+    override fun canSurviveOn(block: BlockState): Boolean = true
 }

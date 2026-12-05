@@ -1,16 +1,21 @@
 package joshxviii.plantz.raid
 
+import joshxviii.plantz.item.RollerSkatesItem
 import com.mojang.serialization.Codec
 import joshxviii.plantz.PazEntities
 import joshxviii.plantz.entity.zombie.*
 import joshxviii.plantz.pazResource
 import net.minecraft.resources.ResourceLocation
 import io.netty.buffer.ByteBuf
+import joshxviii.plantz.PazItems
+import net.minecraft.core.component.DataComponents
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.util.ByIdMap
+import net.minecraft.util.Mth
 import net.minecraft.util.StringRepresentable
 import net.minecraft.world.entity.EntityType
+import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.ai.attributes.AttributeModifier
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.monster.Zombie
@@ -34,11 +39,12 @@ enum class BossType(
         maxWave = 7,
         weightFn = { raid, wave -> 1f },
         bossSpawns = { raid, wave ->
-            listOf(
-                BossEntry(
-                    PazEntities.ALL_STAR, ::bossify
-                ),
-            )
+            mutableListOf<BossEntry>().let {
+                val waveCount = raid.currentWaveNumber()
+                val count = Mth.floor(waveCount/3.0).coerceAtLeast(1)
+                for (i in 0 until count) it.add(BossEntry(PazEntities.ALL_STAR, ::bossify))
+                it
+            }
         }
     ),
     BARON_VON_BATS(
@@ -46,41 +52,59 @@ enum class BossType(
         maxWave = 18,
         weightFn = { _, wave -> if (wave == WaveType.DEFAULT || wave == WaveType.ZOMBOWEEN) 2f else 0f },
         bossSpawns = { raid, wave ->
-            listOf(
-                BossEntry(
-                    PazEntities.BARON_VON_BATS,
-                ),
-            )
+            mutableListOf<BossEntry>().let {
+                val waveCount = raid.currentWaveNumber()
+                val count = Mth.floor(waveCount/6.0).coerceAtLeast(1)
+                for (i in 0 until count) it.add(BossEntry(PazEntities.BARON_VON_BATS))
+                it
+            }
+        }
+    ),
+    ELECTRIC_BOOGALOO(
+        minWave = 6,
+        maxWave = 18,
+        weightFn = { _, wave -> if (wave == WaveType.DEFAULT || wave == WaveType.DISCO_PARTY) 1.5f else 0f },
+        bossSpawns = { raid, wave ->
+            mutableListOf<BossEntry>().let {
+                val waveCount = raid.currentWaveNumber()
+                val count = Mth.floor(waveCount/6.0).coerceAtLeast(1)
+                for (i in 0 until count) it.add(BossEntry(PazEntities.ELECTRIC_SLIDE, ::bossify))
+                it
+            }
         }
     ),
     GARGANTUAR(
         minWave = 9,
-        maxWave = 20,
+        maxWave = 30,
         weightFn = { _, wave -> if (wave == WaveType.DEFAULT || wave == WaveType.PIRATE_INVASION) 3f else 0f },
         bossSpawns = { raid, wave ->
-            listOf(
-                BossEntry(
-                    PazEntities.GARGANTUAR,
+            mutableListOf<BossEntry>().let {
+                val waveCount = raid.currentWaveNumber()
+                val count = Mth.floor(waveCount/7.5).coerceAtLeast(1)
+                for (i in 0 until count) it.add(
+                    BossEntry(PazEntities.GARGANTUAR,
                     { if (it is Gargantuar && wave == WaveType.PIRATE_INVASION) it.variant = GargantuarVariant.PIRATE }
-                ),
-            )
+                ),)
+                it
+            }
         }
     ),
     ROBO_GENERAL(
         minWave = 10,
-        maxWave = 20,
+        maxWave = 99,
         weightFn = { _, wave -> if (wave == WaveType.DEFAULT || wave == WaveType.ROBO_ARMY) 1f else 0f },
         bossSpawns = { raid, wave ->
-            listOf(
-                BossEntry(
-                    PazEntities.ROBO_ZOMBIE, ::bossify
-                ),
-            )
+            mutableListOf<BossEntry>().let {
+                val waveCount = raid.currentWaveNumber()
+                val count = Mth.floor(waveCount/6.5).coerceAtLeast(1)
+                for (i in 0 until count) it.add(BossEntry(PazEntities.ROBO_ZOMBIE, ::bossify))
+                it
+            }
         }
     ),
     ZOMBOSS(
         minWave = 20,
-        maxWave = 20,
+        maxWave = 99,
         weightFn = { _, wave -> if (wave == WaveType.ZOMBOSS) 1f else 0f },
         bossSpawns = { raid, wave -> listOf() }
     );
@@ -109,13 +133,19 @@ enum class BossType(
         val BOSSIFY: ResourceLocation = pazResource("bossify")
         private val BOSS_SCALE = AttributeModifier(BOSSIFY, 0.33, AttributeModifier.Operation.ADD_VALUE)
         private val BOSS_HEALTH = AttributeModifier(BOSSIFY, 2.25, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
-        private val BOSS_DAMAGE = AttributeModifier(BOSSIFY, 1.5, AttributeModifier.Operation.ADD_MULTIPLIED_BASE)
+        private val BOSS_DAMAGE = AttributeModifier(BOSSIFY, 2.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE)
+        private val BOSS_STEP = AttributeModifier(BOSSIFY, 0.5, AttributeModifier.Operation.ADD_MULTIPLIED_BASE)
 
         fun bossify(zombie: Zombie) {
             zombie.getAttribute(Attributes.SCALE)?.let { if (!it.hasModifier(BOSSIFY)) it.addPermanentModifier(BOSS_SCALE) }
             zombie.getAttribute(Attributes.MAX_HEALTH)?.let { if (!it.hasModifier(BOSSIFY)) it.addPermanentModifier(BOSS_HEALTH) }
             zombie.getAttribute(Attributes.ATTACK_DAMAGE)?.let { if (!it.hasModifier(BOSSIFY)) it.addPermanentModifier(BOSS_DAMAGE) }
+            zombie.getAttribute(Attributes.STEP_HEIGHT)?.let { if (!it.hasModifier(BOSSIFY)) it.addPermanentModifier(BOSS_STEP) }
             zombie.health = zombie.maxHealth
+            if (zombie is ElectricSlide) {
+                zombie.variant = ElectricSlideVariant.BOOGALOO
+                zombie.getItemBySlot(EquipmentSlot.FEET).takeIf { it.`is`(PazItems.ROLLER_SKATES) }?.let { RollerSkatesItem.hideModel(it) }
+            }
             if (zombie is RoboZombie) {
                 zombie.isTransformed = true
                 zombie.variant = RoboZombieVariant.GENERAL

@@ -3,6 +3,7 @@
   "pools": [
     {
       "rolls": {
+        "type": "minecraft:uniform",
         "min": 1,
         "max": 2
       },
@@ -15,17 +16,15 @@
         {
           "type": "minecraft:loot_table",
           "value": "plantz:raid/default_hard/seeds",
-          "weight": 4
+          "weight": 8
         },
         {
           "type": "minecraft:loot_table",
           "value": "plantz:raid/default_hard/treasure",
-          "weight": 10
+          "weight": 9
         }
-      ],
-      "functions": []
+      ]
     }
   ],
-  "functions": [],
   "random_sequence": "plantz:raid/default_mail_rewards"
 }

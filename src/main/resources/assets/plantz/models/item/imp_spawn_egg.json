@@ -11,6 +11,18 @@
       "predicate": {
         "custom_model_data": 2
       },
+      "model": "plantz:item/spawn_egg/imp/mummy"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 3
+      },
+      "model": "plantz:item/spawn_egg/imp/disco_ball"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 4
+      },
       "model": "plantz:item/spawn_egg/imp/pirate"
     }
   ]

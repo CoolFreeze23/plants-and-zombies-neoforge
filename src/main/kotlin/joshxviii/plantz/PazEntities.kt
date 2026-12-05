@@ -11,6 +11,7 @@ import joshxviii.plantz.entity.PlantPotMinecart
 import joshxviii.plantz.entity.Sun
 import joshxviii.plantz.entity.blueprint_machines.ElectroTurret
 import joshxviii.plantz.entity.blueprint_machines.LawnMower
+import joshxviii.plantz.entity.blueprint_machines.LawnMowerHandle
 import joshxviii.plantz.entity.blueprint_machines.ZombieDrone
 import joshxviii.plantz.entity.blueprint_machines.ZombieTurret
 import joshxviii.plantz.entity.gnome.Gnome
@@ -131,8 +132,9 @@ object PazEntities {
     @JvmField val CHERRY_BOMB: EntityType<CherryBomb> = registerPlant(
         "cherrybomb",
         EntityType.Builder.of(::CherryBomb, MobCategory.CREATURE),
-        width = 0.625f,
-        height = 0.75f,
+        width = 0.68f,
+        height = 0.78f,
+        eyeHeight = 0.35f,
         attributes = Plant.Companion.PlantAttributes(
             followRange = 3.75,
         )
@@ -372,6 +374,43 @@ object PazEntities {
             maxHealth = PazConfig.PUMPKIN_ARMOR_AMOUNT.toDouble(),
         )
     )
+    @JvmField val SQUASH: EntityType<Squash> = registerPlant(
+        "squash", EntityType.Builder.of(::Squash, MobCategory.CREATURE),
+        width = 0.98f,
+        height = 1.1f,
+        eyeHeight = 0.68f,
+        attributes = Plant.Companion.PlantAttributes(
+            attackDamage = 10.0,
+            maxHealth = 35.0,
+            attackRange = 7.25,
+        )
+    )
+    @JvmField val ROYAL_SUNFLOWER: EntityType<RoyalSunflower> = registerPlant(
+        "royal_sunflower", EntityType.Builder.of(::RoyalSunflower, MobCategory.CREATURE),
+        width = 2.25f,
+        height = 4.3f,
+        eyeHeight = 3.5f,
+        attributes = Plant.Companion.PlantAttributes(
+            maxHealth = 450.0,
+            followRange = 48.0,
+            movementSpeed = 0.17,
+            attackDamage = 10.0,
+            knockbackResistance = 0.9
+        )
+    )
+    @JvmField val CITRON: EntityType<Citron> = registerPlant(
+        "citron", EntityType.Builder.of(::Citron, MobCategory.CREATURE),
+        width = 0.85f,
+        height = 0.76f,
+        eyeHeight = 0.6f,
+        attributes = Plant.Companion.PlantAttributes(
+            maxHealth = 50.0,
+            followRange = 32.0,
+            movementSpeed = 0.22,
+            attackDamage = 3.0,
+            knockbackResistance = 0.1
+        )
+    )
     // endregion
 
     // region Zombies
@@ -459,7 +498,7 @@ object PazEntities {
         attributes = PazZombie.Companion.PazZombieAttributes(
             attackDamage = 3.5,
             maxHealth = 12.0,
-            movementSpeed = 0.3,
+            movementSpeed = 0.285,
             followRange = 24.0,
             spawnReinforcementsChance = 0.0,
         )
@@ -504,6 +543,15 @@ object PazEntities {
             maxHealth = 35.0,
             movementSpeed = 0.237,
             spawnReinforcementsChance = 2.0,
+        )
+    )
+    @JvmField val RA_ZOMBIE: EntityType<RaZombie> = registerZombie(
+        "ra_zombie",
+        EntityType.Builder.of(::RaZombie, MobCategory.MONSTER)
+            .sized(0.6f, 1.95f)
+            .eyeHeight(1.74f)
+            .clientTrackingRange(8),
+        attributes = PazZombie.Companion.PazZombieAttributes(
         )
     )
     @JvmField val PIRATE_CAPTAIN: EntityType<PirateCaptain> =  registerZombie(
@@ -608,7 +656,7 @@ object PazEntities {
             .sized(0.6f, 1.95f)
             .clientTrackingRange(8),
         attributes = PazZombie.Companion.PazZombieAttributes(
-            armor = 8.0,
+            armor = 10.0,
             attackDamage = 7.0,
             maxHealth = 450.0,
             movementSpeed = 0.21,
@@ -619,6 +667,22 @@ object PazEntities {
             spawnReinforcementsChance = 0.0,
         )
     )
+    @JvmField val ELECTRIC_SLIDE: EntityType<ElectricSlide> = registerZombie(
+        "electric_slide",
+        EntityType.Builder.of(::ElectricSlide, MobCategory.MONSTER)
+            .sized(0.64f, 1.96f)
+            .eyeHeight(1.74f)
+            .clientTrackingRange(8),
+        attributes = PazZombie.Companion.PazZombieAttributes(
+            armor = 8.0,
+            attackDamage = 5.0,
+            maxHealth = 120.0,
+            movementSpeed = 0.31,
+            knockbackResistance = 0.3,
+            explosionKnockbackResistance = 0.2,
+            spawnReinforcementsChance = 0.0,
+        )
+    )
     @JvmField val ZOMBAT: EntityType<Zombat> =  registerZombie(
         "zombat",
         EntityType.Builder.of(::Zombat, MobCategory.MONSTER)
@@ -626,9 +690,10 @@ object PazEntities {
             .eyeHeight(0.45F)
             .clientTrackingRange(8),
         attributes = PazZombie.Companion.PazZombieAttributes(
+            followRange = 24.0,
             attackDamage = 2.0,
             maxHealth = 20.0,
-            flyingSpeed = 0.40,
+            flyingSpeed = 0.39,
         )
     )
     @JvmField val ZOMBIE_GOAT: EntityType<ZombieGoat> =  registerZombie(
@@ -682,7 +747,12 @@ object PazEntities {
     )
     @JvmField val LAWN_MOWER: EntityType<LawnMower> = registerOther(
         "lawn_mower",
-        EntityType.Builder.of(::LawnMower, MobCategory.MISC).sized(0.8f, 0.6f),
+        EntityType.Builder.of(::LawnMower, MobCategory.MISC).sized(0.8f, 0.6f).updateInterval(1),
+    )
+
+    @JvmField val LAWN_MOWER_HANDLE: EntityType<LawnMowerHandle> = register(
+        "lawn_mower_handle",
+        EntityType.Builder.of(::LawnMowerHandle, MobCategory.MISC).sized(0.7f, 0.5f).noSave().noSummon().fireImmune().updateInterval(1)
     )
 
     @JvmField val GNOME: EntityType<Gnome> =  registerGnome(
@@ -771,12 +841,11 @@ object PazEntities {
         return type
     }
 
-    @Suppress("FINAL_UPPER_BOUND") // upstream signature
-    private fun <T : Gnome> registerGnome(
+    private fun registerGnome(
         name : String,
-        builder: EntityType.Builder<T> = EntityType.Builder.createNothing(MobCategory.MONSTER),
+        builder: EntityType.Builder<Gnome> = EntityType.Builder.createNothing(MobCategory.MONSTER),
         attributes: AttributeSupplier.Builder = createMobAttributes()
-    ): EntityType<T> {
+    ): EntityType<Gnome> {
         val type = register(name, builder)
         registerDefaultAttributes(type, attributes)
         return type

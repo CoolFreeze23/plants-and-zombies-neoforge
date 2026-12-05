@@ -5,6 +5,8 @@
       "id": "minecraft:copper_golem",
       "required": false
     },
-    "plantz:electric_peashooter"
+    "plantz:electric_peashooter",
+    "plantz:lightning_reed",
+    "plantz:electric_slide"
   ]
 }

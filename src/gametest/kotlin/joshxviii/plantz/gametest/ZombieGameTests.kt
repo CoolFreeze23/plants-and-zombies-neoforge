@@ -33,6 +33,7 @@ import joshxviii.plantz.entity.zombie.NewspaperZombie
 import joshxviii.plantz.entity.zombie.PazZombie
 import joshxviii.plantz.entity.zombie.PirateCaptainGhost
 import joshxviii.plantz.entity.zombie.ZombieRobot
+import joshxviii.plantz.entity.zombie.SuperBrainz
 import joshxviii.plantz.gametest.zombies.discardEntities
 import joshxviii.plantz.gametest.zombies.entitiesNearby
 import joshxviii.plantz.gametest.zombies.goal
@@ -227,11 +228,11 @@ object ZombieGameTests {
         val villager = helper.victim(7, 1, 10)
         val imp = helper.spawn(PazEntities.IMP, 7, 1, 5).targeting(villager)
         imp.variant = ImpVariant.PIRATE
-        imp.hasBarrel = true
+        imp.primed = true
         // keep it on its victim: mobs from neighbouring test areas can otherwise steal its target
-        helper.onEachTick { if (imp.hasBarrel) imp.target = villager }
+        helper.onEachTick { if (imp.primed) imp.target = villager }
         helper.succeedWhenThenClean {
-            helper.assertFalse(imp.hasBarrel, "barrel did not explode")
+            helper.assertFalse(imp.primed, "barrel did not explode")
             helper.assertTrue(villager.wasHurt(), "explosion did not hurt the target")
         }
     }
@@ -502,9 +503,41 @@ object ZombieGameTests {
         loaded.load(CompoundTag().also { mower.saveWithoutId(it) })
         helper.assertTrue(loaded.getItemBySlot(EquipmentSlot.HEAD).`is`(Items.CARVED_PUMPKIN), "equipment lost on save/load")
 
+        // like a minecart: damage adds up, ten times the hit, and the mower breaks past 40
         helper.assertTrue(mower.hurt(helper.level.damageSources().generic(), 0.5f), "mower ignored the hit")
-        helper.assertTrue(mower.removalReason == Entity.RemovalReason.KILLED, "mower not broken by the hit")
+        helper.assertFalse(mower.isRemoved, "mower broken by one small hit")
+        helper.assertTrue(mower.hurt(helper.level.damageSources().generic(), 4f), "mower ignored the second hit")
+        helper.assertTrue(mower.isRemoved, "mower not broken once its damage passed 40")
         helper.succeed()
+    }
+
+    /** A trapped Browncoat turns into Super Brainz once a player comes near, without breaking its own goal list. */
+    @JvmStatic
+    @GameTest(template = PLATFORM, timeoutTicks = 100)
+    fun browncoatTrapTurnsIntoSuperBrainz(helper: GameTestHelper) {
+        val browncoat = helper.spawn(PazEntities.BROWN_COAT, 9, 1, 9)
+        browncoat.transformationTrap = true
+        val player = helper.makeModMockServerPlayer(Vec3(4.5, 1.0, 4.5))
+        helper.succeedWhen {
+            helper.assertTrue(browncoat.isRemoved, "trapped Browncoat did not convert with a player 7 blocks away")
+            helper.assertEntityPresent(PazEntities.SUPER_BRAINZ)
+            helper.removeMockPlayer(player)
+            helper.killAllEntitiesOfClass(SuperBrainz::class.java)
+        }
+    }
+
+    /** A redstone-powered mower drives itself with nobody pushing it and mows down the zombie in its path. */
+    @JvmStatic
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    fun lawnMowerAutoMowsWithoutPlayer(helper: GameTestHelper) {
+        helper.setBlock(BlockPos(3, 0, 2), Blocks.REDSTONE_BLOCK)
+        val mower = helper.spawn(PazEntities.LAWN_MOWER, 3, 1, 2)
+        val zombie = helper.spawnWithNoFreeWill(PazEntities.BROWN_COAT, 3, 1, 7)
+        val startHealth = zombie.health
+        helper.succeedWhen {
+            helper.assertTrue(mower.isAutoMowing, "powered mower is not mowing")
+            helper.assertTrue(!zombie.isAlive || zombie.health < startHealth, "zombie in the mower's path was not hit")
+        }
     }
 
     // ---- zombie raid
@@ -531,7 +564,7 @@ object ZombieGameTests {
     fun zombieRaidIsWon(helper: GameTestHelper) {
         val level = helper.level
         val flagPos = helper.absolutePos(BlockPos(7, 1, 7))
-        helper.setBlock(BlockPos(7, 1, 7), PazBlocks.PLANTZ_FLAG)
+        helper.setBlock(BlockPos(7, 1, 7), PazBlocks.PLANTZ_FLAG_BLOCK)
         // waves spawn SPAWN_DISTANCE blocks out and only in entity-ticking chunks: keep that ring loaded during the raid
         val spawnRing = (0 until 64).map { i ->
             val angle = Math.PI * 2 * i / 64
@@ -576,7 +609,7 @@ object ZombieGameTests {
             helper.assertTrue(hero != null && hero.amplifier == raid.numWaves - 1, "no hero of the garden reward")
             helper.assertTrue((player as GardenHeroRewards).`plantz$getWaveList`().map { it.type to it.boss } == raid.waves.map { it.type to it.boss }, "reward wave list not stored")
             helper.assertTrue(level.getZombieRaids().getNearbyRaid(flagPos, 16) == null, "finished raid still registered")
-            helper.assertBlockPresent(PazBlocks.PLANTZ_FLAG, BlockPos(7, 1, 7))
+            helper.assertBlockPresent(PazBlocks.PLANTZ_FLAG_BLOCK, BlockPos(7, 1, 7))
 
             spawnRing.forEach { level.setChunkForced(it.x, it.z, false) }
             helper.removeMockPlayer(player)

@@ -2,10 +2,10 @@ package joshxviii.plantz.item
 
 import joshxviii.plantz.*
 import joshxviii.plantz.block.entity.SunBatteryBlockEntity
+import joshxviii.plantz.entity.PlantPotMinecart
 import joshxviii.plantz.entity.plant.GraveBuster
-import joshxviii.plantz.entity.plant.PacketInteractionResult
+import joshxviii.plantz.entity.plant.MarigoldColor
 import joshxviii.plantz.entity.plant.Plant
-import joshxviii.plantz.entity.plant.processSeedPacketInteraction
 import joshxviii.plantz.item.component.UseCooldown
 import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
@@ -21,8 +21,9 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.InteractionResultHolder
 import net.minecraft.world.entity.MobSpawnType
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.EntitySelector
 import net.minecraft.world.entity.EntityType
-import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.TamableAnimal
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
@@ -38,13 +39,21 @@ import net.minecraft.world.phys.HitResult
 import java.util.*
 import kotlin.jvm.optionals.getOrNull
 
+/**
+ *TODO: create a centralized way to place / use plants
+ * Should work for [PlantHeadAttachment], [GardeningGloveItem], and [SeedPacketItem]
+ * Should work with Plant Interactions, Plant Pot Helmet.
+**/
 class SeedPacketItem(properties: Properties) : Item(properties) {
 
     override fun getName(itemStack: ItemStack): Component {
         val entityType = itemStack.entityDataType() ?: return super.getName(itemStack)
         val entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entityType)
-
-        val entityName = Component.translatable("entity.${entityId.namespace}.${entityId.path}")
+        var entityName: Component = Component.translatable("entity.${entityId.namespace}.${entityId.path}")
+//        if (entityData.type() == PazEntities.MARIGOLD) {
+//            val color = MarigoldColor.fromName(entityData.copyTagWithoutId().getString("color").getOrNull())
+//            if (color != MarigoldColor.NONE) entityName = Component.translatable("entity.plantz.marigold.color.${color.name.lowercase()}")
+//        }
         return Component.translatable("item.plantz.seed_packet.entity", entityName)
     }
 
@@ -67,6 +76,8 @@ class SeedPacketItem(properties: Properties) : Item(properties) {
     }
 
     companion object {
+        val previewEntities = HashMap<EntityType<*>, Entity?>()
+
         fun use(level: Level, player: Player, hand: InteractionHand): InteractionResult {
             val itemStack = player.getItemInHand(hand)
             // 26.1 vanilla skipped use() while the cooldown group of the stack was active
@@ -181,15 +192,14 @@ class SeedPacketItem(properties: Properties) : Item(properties) {
                 entity.yRot = yaw
                 entity.yHeadRot = yaw
                 entity.yBodyRot = yaw
-            }
 
-            entity.let {
-                val existingPlants = level.getEntitiesOfClass(Plant::class.java, AABB(it.blockPosition()))
-                if (existingPlants.isNotEmpty()) {
-                    player.sendOverlayMessage(
-                        Component.translatable("message.plantz.already_planted").withStyle(ChatFormatting.RED)
-                    )
-                    return InteractionResult.FAIL
+                entity.let {
+                    if (entity.isOverlappingWithOther()) {
+                        player.sendOverlayMessage(
+                            Component.translatable("message.plantz.already_planted").withStyle(ChatFormatting.RED)
+                        )
+                        return InteractionResult.FAIL
+                    }
                 }
             }
 
@@ -233,10 +243,11 @@ class SeedPacketItem(properties: Properties) : Item(properties) {
                 face == Direction.UP
             ) ?: return false
 
-            if (entity is Plant) {
+            val plantPotCart = level.getEntitiesOfClass(PlantPotMinecart::class.java, AABB(spawnPos), EntitySelector.NO_SPECTATORS).firstOrNull()
+            if (plantPotCart != null) plantPotCart.addPlant(entity)
+            else if (entity is Plant) {
                 val blockBelow = level.getBlockState(spawnPos.below())
                 if (!entity.canPlaceOn(blockBelow)) return false
-
                 if (level.getEntitiesOfClass(Plant::class.java, AABB(spawnPos)).isNotEmpty()) return false
                 val yaw = horizontalDir.toYRot()
                 entity.yRot = yaw
@@ -271,9 +282,9 @@ class SeedPacketItem(properties: Properties) : Item(properties) {
             }
         }
 
-        fun stackFor(type: EntityType<*>): ItemStack {
+        fun stackFor(type: EntityType<*>, retainedData: CompoundTag = CompoundTag()): ItemStack {
             val stack = ItemStack(PazItems.SEED_PACKET)
-            stack.set(DataComponents.ENTITY_DATA, entityDataOf(type, CompoundTag()))
+            stack.set(DataComponents.ENTITY_DATA, entityDataOf(type, retainedData))
 
             return stack
         }

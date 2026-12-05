@@ -1,15 +1,24 @@
 package joshxviii.plantz.renderer
 
+import joshxviii.plantz.item.RollerSkatesItem
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
+import joshxviii.plantz.PazComponents
 import joshxviii.plantz.PazEntities
 import joshxviii.plantz.PazItems
+import joshxviii.plantz.PazModels
+import joshxviii.plantz.compat.client.CameraRenderState
+import joshxviii.plantz.compat.client.renderer.SubmitNodeCollector
+import joshxviii.plantz.renderer.entity.plant.PlantRenderer
 import joshxviii.plantz.compat.ARGB
 import joshxviii.plantz.mixin.LivingEntityAccessor
 import joshxviii.plantz.pazResource
 import joshxviii.plantz.renderer.entity.ProjectileRenderState
 import net.minecraft.client.Minecraft
 import net.minecraft.client.model.EntityModel
+import net.minecraft.client.model.HeadedModel
+import net.minecraft.client.model.HierarchicalModel
+import net.minecraft.client.model.geom.ModelPart
 import net.minecraft.client.model.HumanoidModel
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
@@ -21,10 +30,12 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
+import net.minecraft.util.Mth
 import kotlin.math.pow
 
 /*
- * Upstream's mixin added DuckyTubeRenderLayer, DyeVatRenderLayer and SpecialEffectsLayer to every living renderer.
+ * Upstream's mixin added DuckyTubeRenderLayer, DyeVatRenderLayer, BodyBlockerRenderLayer, RollerSkateRenderLayer,
+ * PlantHeadAttachmentRenderLayer and SpecialEffectsLayer to every living renderer.
  * The mod's own renderers run on the compat pipeline and get those classes; these are the same layers for 1.21.1's
  * vanilla renderers (players, vanilla mobs), added by LivingEntityRendererVanillaMixin.
  * 1.21.1 baby humanoids are the adult mesh scaled by AgeableListModel, so the attachments follow that scaling.
@@ -95,7 +106,7 @@ class VanillaDuckyTubeRenderLayer<T : LivingEntity, M : EntityModel<T>>(parent: 
 
 /** [DyeVatRenderLayer] for vanilla renderers. */
 class VanillaDyeVatRenderLayer<T : LivingEntity, M : EntityModel<T>>(parent: RenderLayerParent<T, M>) :
-    VanillaBodyItemAttachmentRenderLayer<T, M>(parent, PazItems.DYE_BLASTER, { it.mainHandItem })
+    VanillaBodyItemAttachmentRenderLayer<T, M>(parent, PazItems.DYE_BLASTER, { if (it.mainHandItem.`is`(PazItems.DYE_BLASTER)) it.mainHandItem else it.offhandItem })
 
 /** [BodyBlockerRenderLayer] for vanilla renderers. */
 class VanillaBodyBlockerRenderLayer<T : LivingEntity, M : EntityModel<T>>(parent: RenderLayerParent<T, M>) :
@@ -108,7 +119,99 @@ class VanillaBodyBlockerRenderLayer<T : LivingEntity, M : EntityModel<T>>(parent
         super.render(poseStack, buffer, packedLight, entity, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch)
         // the head itself is drawn by now; the layers after this one (helmets, hats) follow it, and setupAnim resets it next frame
         val humanoid = parentModel as? HumanoidModel<*> ?: return
-        if (entity.getItemBySlot(EquipmentSlot.CHEST).`is`(PazItems.COFFIN)) humanoid.head.y = humanoid.body.y - 4f
+        if (entity.getItemBySlot(EquipmentSlot.CHEST).`is`(PazItems.COFFIN)) humanoid.head.y -= 3f
+    }
+}
+
+/** [RollerSkateRenderLayer] for vanilla renderers: the skate models drawn on both legs. */
+class VanillaRollerSkateRenderLayer<T : LivingEntity, M : EntityModel<T>>(parent: RenderLayerParent<T, M>) : RenderLayer<T, M>(parent) {
+    override fun render(
+        poseStack: PoseStack, buffer: MultiBufferSource, packedLight: Int, entity: T,
+        limbSwing: Float, limbSwingAmount: Float, partialTick: Float, ageInTicks: Float, netHeadYaw: Float, headPitch: Float
+    ) {
+        val humanoidModel = parentModel as? HumanoidModel<*> ?: return
+        val itemStack = entity.getItemBySlot(EquipmentSlot.FEET)
+        if (!itemStack.`is`(PazItems.ROLLER_SKATES) || RollerSkatesItem.isModelHidden(itemStack)) return
+
+        poseStack.pushPose()
+        if (humanoidModel.young) {
+            poseStack.scale(0.5f, 0.5f, 0.5f)
+            poseStack.translate(0.0f, 1.5f, 0.0f)
+        }
+        renderLegItem(poseStack, buffer, itemStack, packedLight, humanoidModel.leftLeg, true)
+        renderLegItem(poseStack, buffer, itemStack, packedLight, humanoidModel.rightLeg, false)
+        poseStack.popPose()
+    }
+
+    private fun renderLegItem(poseStack: PoseStack, buffer: MultiBufferSource, itemStack: ItemStack, packedLight: Int, leg: ModelPart, left: Boolean) {
+        poseStack.pushPose()
+        leg.translateAndRotate(poseStack)
+        poseStack.mulPose(Axis.ZP.rotationDegrees(180.0f))
+        val minecraft = Minecraft.getInstance()
+        val model = minecraft.modelManager.getModel(if (left) PazModels.ROLLER_SKATE_LEFT else PazModels.ROLLER_SKATE_RIGHT)
+        minecraft.itemRenderer.render(itemStack, ItemDisplayContext.HEAD, false, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, model)
+        poseStack.popPose()
+    }
+}
+
+/**
+ * [PlantHeadAttachmentRenderLayer] for vanilla renderers: the worn plant drawn on the head, extracted here since
+ * 1.21.1 has no render state (same look limits as the compat layer).
+ */
+class VanillaPlantHeadAttachmentRenderLayer<T : LivingEntity, M : EntityModel<T>>(parent: RenderLayerParent<T, M>) : RenderLayer<T, M>(parent) {
+    companion object {
+        private const val HEAD_HALF_HEIGHT = 0.5f
+        private const val MAX_LOOK_YAW = 75f
+        private const val MAX_LOOK_PITCH = 45f
+
+        /** The head part and the model root it hangs from (null for list models, whose parts are top level). */
+        fun findHeadPart(model: EntityModel<*>): Pair<ModelPart?, ModelPart>? = when {
+            model is HierarchicalModel<*> && model.root().hasChild("head") -> model.root() to model.root().getChild("head")
+            model is HeadedModel -> null to model.head
+            else -> null
+        }
+    }
+
+    override fun render(
+        poseStack: PoseStack, buffer: MultiBufferSource, packedLight: Int, entity: T,
+        limbSwing: Float, limbSwingAmount: Float, partialTick: Float, ageInTicks: Float, netHeadYaw: Float, headPitch: Float
+    ) {
+        val (root, head) = findHeadPart(parentModel) ?: return
+        if (!head.visible) return
+        val plant = PlantHeadAttachmentRenderLayer.findWornPlant(entity) ?: return
+        val renderer = Minecraft.getInstance().entityRenderDispatcher.getRenderer(plant) as? PlantRenderer ?: return
+        val plantState = renderer.createRenderState()
+        renderer.extractRenderState(plant, plantState, partialTick)
+        val headLocked = entity.getItemBySlot(EquipmentSlot.CHEST).has(PazComponents.WORN_BODY_BLOCKER)
+        val bodyRot = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot)
+        val wearerYaw = if (headLocked) bodyRot else bodyRot + netHeadYaw
+        val wearerPitch = when {
+            !headLocked -> headPitch
+            entity.isCrouching -> 25f
+            else -> 0f
+        }
+        val plantYaw = plantState.bodyRot + plantState.yRot
+        plantState.renderedByWearer = false
+        plantState.embeddedOnWearer = true
+        plantState.rotations.identity()
+        plantState.bodyRot = 180f
+        plantState.yRot = Mth.wrapDegrees(plantYaw - wearerYaw).coerceIn(-MAX_LOOK_YAW, MAX_LOOK_YAW)
+        plantState.xRot = (plantState.xRot - wearerPitch).coerceIn(-MAX_LOOK_PITCH, MAX_LOOK_PITCH)
+        plantState.walkAnimationPos = 0f
+        plantState.walkAnimationSpeed = 0f
+        plantState.lightCoords = packedLight
+
+        poseStack.pushPose()
+        if (parentModel.young && parentModel is HumanoidModel<*>) {
+            poseStack.scale(0.75f, 0.75f, 0.75f)
+            poseStack.translate(0.0f, 1.0f, 0.0f)
+        }
+        root?.translateAndRotate(poseStack)
+        head.translateAndRotate(poseStack)
+        poseStack.translate(0f, -(HEAD_HALF_HEIGHT - PlantHeadAttachmentRenderLayer.HEAD_TOP_SINK), 0f)
+        poseStack.mulPose(Axis.ZP.rotationDegrees(180f))
+        renderer.submit(plantState, poseStack, SubmitNodeCollector(buffer), CameraRenderState.current())
+        poseStack.popPose()
     }
 }
 

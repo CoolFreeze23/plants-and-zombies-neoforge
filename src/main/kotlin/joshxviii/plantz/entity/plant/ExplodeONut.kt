@@ -27,12 +27,12 @@ class ExplodeONut(type: EntityType<out Plant>, level: Level) : WallNut(type, lev
 
     override fun doPush(entity: Entity) {
         super.doPush(entity)
-        if (isRolling && entity !is Plant) explode()
+        if (rolling && entity !is Plant) explode()
     }
 
     override fun causeFallDamage(fallDistance: Float, damageModifier: Float, damageSource: DamageSource): Boolean {
         val result = super.causeFallDamage(fallDistance, damageModifier, damageSource)
-        if (isRolling && fallDistance > 12.0) explode()
+        if (rolling && fallDistance > 12.0) explode()
         return result
     }
 

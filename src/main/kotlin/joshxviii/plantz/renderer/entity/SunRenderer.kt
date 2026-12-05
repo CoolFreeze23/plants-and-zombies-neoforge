@@ -14,7 +14,6 @@ import joshxviii.plantz.compat.client.CameraRenderState
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.core.BlockPos
 import joshxviii.plantz.compat.LightCoordsUtil
-import net.minecraft.util.Mth
 
 class SunRenderer(context: EntityRendererProvider.Context) :
     EntityRenderer<Sun, SunRenderState>(context) {
@@ -73,7 +72,7 @@ class SunRenderer(context: EntityRendererProvider.Context) :
         super.extractRenderState(entity, state, partialTicks)
         state.value = entity.value
         state.isExpiring = entity.isExpiring
-        state.centerY = entity.bbHeight / 2f
+        state.centerY = entity.bbHeight*0.5f
         state.phase = entity.id * 0.7f
     }
 

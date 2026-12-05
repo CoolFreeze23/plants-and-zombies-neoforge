@@ -102,7 +102,7 @@ public class MarigoldModel extends PlantModel {
 	@Override
 	public void setupAnim(@NotNull PlantRenderState state) {
 		super.setupAnim(state);
-		this.head.xRot = state.xRot * (float) (Math.PI / 180.0);
-		this.stem.yRot = state.yRot * (float) (Math.PI / 180.0);
+		this.head.xRot += state.xRot * (float) (Math.PI / 180.0);
+		this.stem.yRot += state.yRot * (float) (Math.PI / 180.0);
 	}
 }

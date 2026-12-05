@@ -3,8 +3,11 @@ package joshxviii.plantz
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent
 import joshxviii.plantz.entity.plant.*
 import joshxviii.plantz.entity.zombie.DiggerZombie
+import joshxviii.plantz.entity.zombie.ElectricSlide
 import joshxviii.plantz.entity.zombie.PazZombie
+import joshxviii.plantz.entity.zombie.Zombat
 import joshxviii.plantz.entity.zombie.ZombieYeti
+import net.minecraft.tags.BlockTags
 import net.minecraft.tags.TagKey
 import net.minecraft.world.entity.*
 import net.minecraft.world.level.biome.Biome
@@ -32,7 +35,7 @@ object PazSpawnPlacements {
         registerSpawnPlacement(PazEntities.CHOMPER, Plant::checkPlantSpawnRules)
 
         addBiomeSpawn(PazTags.Biomes.HAS_FIRE_PEASHOOTER, PazEntities.FIRE_PEA_SHOOTER,
-            weight = 4, minGroupSize = 1, maxGroupSize = 2)
+            weight = 7, minGroupSize = 1, maxGroupSize = 2)
         registerSpawnPlacement(PazEntities.FIRE_PEA_SHOOTER, Plant::checkPlantSpawnRules)
 
         addBiomeSpawn(PazTags.Biomes.HAS_FUMESHROOM, PazEntities.FUME_SHROOM,
@@ -118,6 +121,10 @@ object PazSpawnPlacements {
         addBiomeSpawn(PazTags.Biomes.HAS_GRAVE_BUSTER, PazEntities.GRAVE_BUSTER,
             weight = 15, minGroupSize = 1, maxGroupSize = 3)
         registerSpawnPlacement(PazEntities.GRAVE_BUSTER, Plant::checkPlantSpawnRules)
+
+        addBiomeSpawn(PazTags.Biomes.HAS_SQUASH, PazEntities.SQUASH,
+            weight = 4, minGroupSize = 1, maxGroupSize = 1)
+        registerSpawnPlacement(PazEntities.SQUASH, Plant::checkPlantSpawnRules)
         // endregion
 
         // region ZOMBIES
@@ -155,7 +162,18 @@ object PazSpawnPlacements {
         addBiomeSpawn(PazTags.Biomes.HAS_IMP, PazEntities.IMP, category = MobCategory.MONSTER,
             weight = 7, minGroupSize = 1, maxGroupSize = 1)
         registerSpawnPlacement(PazEntities.IMP, PazZombie::checkPazZombieSpawnRules)
+        addBiomeSpawn(PazTags.Biomes.HAS_BROWNCOAT, PazEntities.ELECTRIC_SLIDE, category = MobCategory.MONSTER,
+            weight = 10, minGroupSize = 1, maxGroupSize = 1)
+        registerSpawnPlacement(PazEntities.ELECTRIC_SLIDE, ElectricSlide::checkElectricSlideSpawnRules)
+        addBiomeSpawn(PazTags.Biomes.DAY_SPAWNS, PazEntities.ZOMBAT, category = MobCategory.MONSTER,
+            weight = 20, minGroupSize = 1, maxGroupSize = 2)
+        registerSpawnPlacement(PazEntities.ZOMBAT, Zombat::checkZombatSpawnRules)
         // endregion
+
+        // the Ancient Egypt biome spawns camels, which 1.21.1 never spawns naturally and so gives no placement: on sand in daylight
+        registerSpawnPlacement(EntityType.CAMEL, { _, level, _, pos, _ ->
+            level.getBlockState(pos.below()).`is`(BlockTags.SAND) && level.getRawBrightness(pos, 0) > 8
+        })
     }
 
     /**

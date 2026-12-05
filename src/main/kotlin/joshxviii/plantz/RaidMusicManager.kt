@@ -3,6 +3,7 @@ package joshxviii.plantz
 import joshxviii.plantz.PazNetwork.ZombieRaidClientCache
 import joshxviii.plantz.PazSounds.RAID_MUSIC_ARMY
 import joshxviii.plantz.PazSounds.RAID_MUSIC_BUCKET
+import joshxviii.plantz.PazSounds.RAID_MUSIC_DISCO
 import joshxviii.plantz.PazSounds.RAID_MUSIC_HALFTIME
 import joshxviii.plantz.PazSounds.RAID_MUSIC_HIGH
 import joshxviii.plantz.PazSounds.RAID_MUSIC_LEAGUE
@@ -15,6 +16,7 @@ import joshxviii.plantz.client.NowPlayingToast
 import joshxviii.plantz.mixin.client.MusicManagerAccessor
 import joshxviii.plantz.PazSounds.RAID_MUSIC_ZOMBOWEEN
 import joshxviii.plantz.networking.ZombieRaidClientData
+import joshxviii.plantz.raid.BossType
 import joshxviii.plantz.raid.WaveType
 import joshxviii.plantz.raid.ZombieRaid
 import net.minecraft.client.Minecraft
@@ -27,7 +29,6 @@ import net.minecraft.sounds.SoundEvent
 import net.minecraft.sounds.SoundSource
 import net.minecraft.util.Mth
 import net.minecraft.util.RandomSource
-
 enum class RaidMusicLayer(
     val music: Holder.Reference<SoundEvent>,
     val layerIndex: Int,
@@ -38,12 +39,13 @@ enum class RaidMusicLayer(
     HIGH(RAID_MUSIC_HIGH, 2, "high"),
     BUCKET(RAID_MUSIC_BUCKET, 3, "bucket"),
     HALFTIME(RAID_MUSIC_HALFTIME, 4, "halftime"),
-    WINTER(RAID_MUSIC_WINTER, 5, "winter"),
-    ZOMBOWEEN(RAID_MUSIC_ZOMBOWEEN, 6, "zomboween"),
-    PIRATE(RAID_MUSIC_PIRATE, 6, "pirate"),
-    ARMY(RAID_MUSIC_ARMY, 7, "army"),
-    LEAGUE(RAID_MUSIC_LEAGUE, 8, "league"),
-    ZOMBOSS(RAID_MUSIC_ZOMBOSS, 9, "zomboss");
+    DISCO(RAID_MUSIC_DISCO, 5, "disco"),
+    WINTER(RAID_MUSIC_WINTER, 6, "winter"),
+    ZOMBOWEEN(RAID_MUSIC_ZOMBOWEEN, 7, "zomboween"),
+    PIRATE(RAID_MUSIC_PIRATE, 8, "pirate"),
+    ARMY(RAID_MUSIC_ARMY, 9, "army"),
+    LEAGUE(RAID_MUSIC_LEAGUE, 10, "league"),
+    ZOMBOSS(RAID_MUSIC_ZOMBOSS, 11, "zomboss");
 }
 
 object RaidMusicManager {
@@ -105,6 +107,12 @@ object RaidMusicManager {
         if (tick >0) tick++
     }
 
+
+
+    fun onChannelChanged() {
+        if (activeLayers.isNotEmpty()) restart()
+    }
+
     fun restart() {
         stop()
         start()
@@ -114,9 +122,10 @@ object RaidMusicManager {
         // to avoid resetting the music, only start if there are no active layers already
         if (activeLayers.isNotEmpty()) return
         stop()
-        nowPlayingPending = minecraft.options.getSoundSourceVolume(SoundSource.MASTER) > 0f && minecraft.options.getSoundSourceVolume(SoundSource.MUSIC) > 0f
+        val source = PazConfig.raidMusicChannel()
+        nowPlayingPending = minecraft.options.getSoundSourceVolume(SoundSource.MASTER) > 0f && minecraft.options.getSoundSourceVolume(source) > 0f
         RaidMusicLayer.entries.forEach {
-            val layer = RaidMusicSoundInstance(it.music.value())
+            val layer = RaidMusicSoundInstance(it.music.value(), source)
             layer.volume = 0.0f
             activeLayers[it] = layer
             minecraft.soundManager.play(layer)
@@ -158,7 +167,15 @@ object RaidMusicManager {
         val totalWaves = raidEvent.numWaves
         val currentWave = raidEvent.currentWaveNumber()
         val waveType = raidEvent.currentWaveType()?.type
+        val bossType = raidEvent.currentWaveType()?.boss
 
+        //Boss music
+        if (raidEvent.bossIsAlive()) return when (bossType) {
+            BossType.BARON_VON_BATS -> RaidMusicLayer.ZOMBOWEEN
+            else -> RaidMusicLayer.HIGH
+        }
+
+        //Wave music
         return when (waveType) {
             WaveType.DEFAULT -> when {
                 (currentWave == 10 || currentWave == totalWaves || currentWave in 12..ZombieRaid.MAXIMUM_WAVE_COUNT) ->
@@ -171,6 +188,7 @@ object RaidMusicManager {
             WaveType.BUCKET_BRIGADE -> RaidMusicLayer.BUCKET
             WaveType.HALFTIME_SHOWDOWN -> RaidMusicLayer.HALFTIME
             WaveType.WINTER_WONDERLAND -> RaidMusicLayer.WINTER
+            WaveType.DISCO_PARTY -> RaidMusicLayer.DISCO
             WaveType.ZOMBOWEEN -> RaidMusicLayer.ZOMBOWEEN
             WaveType.PIRATE_INVASION -> RaidMusicLayer.PIRATE
             WaveType.ROBO_ARMY -> RaidMusicLayer.ARMY
@@ -207,7 +225,8 @@ object RaidMusicManager {
 
 class RaidMusicSoundInstance(
     val layer: SoundEvent,
-): AbstractTickableSoundInstance(layer, SoundSource.MUSIC, SoundInstance.createUnseededRandom()) {
+    source: SoundSource = SoundSource.MUSIC,
+): AbstractTickableSoundInstance(layer, source, SoundInstance.createUnseededRandom()) {
 
     init {
         volume = 0.0f

@@ -2,10 +2,8 @@ package joshxviii.plantz.mixin.client;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.PoseStack;
-import joshxviii.plantz.renderer.BodyBlockerRenderLayer;
-import joshxviii.plantz.renderer.DuckyTubeRenderLayer;
-import joshxviii.plantz.renderer.DyeVatRenderLayer;
-import joshxviii.plantz.renderer.SpecialEffectsLayer;
+import joshxviii.plantz.item.RollerSkatesItem;
+import joshxviii.plantz.renderer.*;
 import joshxviii.plantz.mixin.LivingEntityAccessor;
 import joshxviii.plantz.compat.client.model.EntityModel;
 import joshxviii.plantz.compat.client.renderer.SubmitNodeCollector;
@@ -45,6 +43,8 @@ abstract public class LivingEntityRendererMixin<T extends LivingEntity, S extend
         this.addLayer(new DuckyTubeRenderLayer<>(this));
         this.addLayer(new DyeVatRenderLayer<>(this));
         this.addLayer(new BodyBlockerRenderLayer<>(this));
+        this.addLayer(new RollerSkateRenderLayer<>(this));
+        this.addLayer(new PlantHeadAttachmentRenderLayer<>(this));
 
         this.addLayer(new SpecialEffectsLayer<>(this));
     }
@@ -61,6 +61,10 @@ abstract public class LivingEntityRendererMixin<T extends LivingEntity, S extend
         state.setData(HAS_BUTTER_KEY, hasButter);
         Map<Integer, Integer> paintColors = ((LivingEntityAccessor) entity).plantz$getPaintedColors();
         state.setData(PAINT_COLORS_KEY, paintColors);
+
+        PlantHeadAttachmentRenderLayer.extractWornPlant(entity, state, partialTicks, this.getModel());
+        state.setData(IS_SKATING, RollerSkatesItem.Companion.isSkating(entity));
+        state.setData(IS_RAIL_GRINDING, RollerSkatesItem.Companion.isRailGrinding(entity));
 
         if (hasFrozen && plantz$hasPreviousState) {
             state.ageInTicks = plantz$ageInTicks;

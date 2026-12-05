@@ -122,6 +122,10 @@ object PazParticles {
             ConfettiParticle.Provider(spriteSet)
         }
 
+        it.registerSpriteSet(PazServerParticles.GRIND_SPARK) { spriteSet ->
+            EmberParticle.Provider(spriteSet)
+        }
+
         it.registerSpriteSet(PazServerParticles.ZOMBIE_OMEN) { sprite ->
             SpellParticle.Provider(sprite)
         }

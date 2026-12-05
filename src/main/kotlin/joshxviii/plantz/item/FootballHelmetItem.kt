@@ -50,10 +50,10 @@ class FootballHelmetItem(properties: Properties) : Item(properties), Equipable {
 
         private const val DAMAGE_INTERVAL = 35
         private const val KNOCKBACK_STRENGTH = 0.8
-    }
 
-    private fun isWearingFootballHelmet(entity: LivingEntity): Boolean {
-        return entity.getItemBySlot(EquipmentSlot.HEAD).item is FootballHelmetItem
+        fun isWearingFootballHelmet(entity: LivingEntity): Boolean {
+            return entity.getItemBySlot(EquipmentSlot.HEAD).item is FootballHelmetItem
+        }
     }
 
     fun removeModifiers(entity: LivingEntity?) {
@@ -79,9 +79,6 @@ class FootballHelmetItem(properties: Properties) : Item(properties), Equipable {
             level.playSound(null, owner.blockPosition(), SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.25f, 1.3f)
             owner.getAttribute(Attributes.MOVEMENT_SPEED)?.addTransientModifier(
                 AttributeModifier(CHARGE_BOOST_ID, 0.025, AttributeModifier.Operation.ADD_VALUE)
-            )
-            owner.getAttribute(Attributes.STEP_HEIGHT)?.addTransientModifier(
-                AttributeModifier(CHARGE_BOOST_ID, 0.5, AttributeModifier.Operation.ADD_VALUE)
             )
         }
         if (!level.isClientSide && owner.tickCount % DAMAGE_INTERVAL == 0 && owner.getRandom().nextFloat() > 0.5f) {

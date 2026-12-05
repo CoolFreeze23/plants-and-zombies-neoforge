@@ -1,6 +1,6 @@
 # How the port is structured
 
-Upstream: [joshxviii/plants-and-zombies](https://github.com/joshxviii/plants-and-zombies) @ `bbf9ae9a` (1.5.2; Fabric, MC 26.1.2, Kotlin + Java).
+Upstream: [joshxviii/plants-and-zombies](https://github.com/joshxviii/plants-and-zombies) @ `4edb21f9` (1.5.2.1; Fabric, MC 26.3, Kotlin + Java).
 This port: NeoForge 21.1 / MC 1.21.1, Java 21, Kotlin 2.3 via Kotlin for Forge 5.11, TerraBlender 4.1.
 
 The goal is to keep upstream's code recognisable so upstream changes can be carried over. Most files are upstream's with
@@ -15,7 +15,7 @@ the minimum changes 1.21.1 forces; the newer vanilla APIs upstream relies on are
 | `src/main/kotlin/joshxviii/plantz/integration/**` | Optional Iris, Vanilla Backport, Copper Age Backport and Backported Spears support (registry lookups with 1.21.1 fallbacks, so nothing links against the backports) |
 | `src/main/kotlin/joshxviii/plantz/client/GraveyardAmbience.kt` | The graveyard's 26.1 environment attributes (fog, clouds, sunrise, light) |
 | `src/main/resources/resourcepacks/{vanillabackport,copperagebackport}_compat` | Built-in data packs, each enabled only when its backport is installed (they override different files) |
-| `src/gametest/**` | Dev-only GameTests (not packaged), 149 tests covering plants, zombies, raids, blocks/items, protection and data |
+| `src/gametest/**` | Dev-only GameTests (not packaged), 151 tests covering plants, zombies, raids, blocks/items, protection and data |
 
 ## Entry points
 - `PazMain` (`@Mod`): wires NeoForge events. All `Paz*.initialize()` objects still register eagerly with
@@ -84,6 +84,17 @@ Mirrors 26.1 names and semantics, so upstream code ports with import changes:
 - Blocks: `useItemOn` returns `ItemInteractionResult`; `updateShape`/`neighborChanged` use the 1.21.1 signatures;
   contents drop from `onRemove` (26.1 `preRemoveSideEffects`).
 - GUI: `GuiGraphicsExtractor` → `GuiGraphics`; particles use `TextureSheetParticle` with custom render types for beams/arcs.
+
+## Carrying over 26.3 changes
+Upstream moved to MC 26.3 after `bbf9ae9a`. Besides the 26.1 changes above:
+- Data JSON changed shape: loot functions (`modifier`/`type` → `functions`/`function`), loot conditions
+  (`condition`/`type` → `conditions`/`condition`), advancement entity conditions (one `entity_properties` condition →
+  a plain entity predicate), `recipe_unlocked`/`recipe_crafted` (`recipes: [x]` → `recipe`/`recipe_id`), and block
+  states in worldgen (`id`/`properties` → `Name`/`Properties`). Convert them back when merging.
+- Kotlin passes nullable values straight into 1.21.1 methods whose parameters are non-null (for example
+  `Entity.isAlliedTo`), which compiles and then crashes. A one-off compile with `-Xjsr305=strict` lists every such call.
+- 1.21.1 keeps an entity's goals in a fastutil set: a goal must not remove itself (or another goal) while the goals
+  tick. Keep the goal and check a flag in `canUse` instead.
 
 ## Tests
 `./gradlew runGameTestServer` runs every GameTest (template `plantz:platform`: grass floor at relative y=1, spawn mobs at y=2).

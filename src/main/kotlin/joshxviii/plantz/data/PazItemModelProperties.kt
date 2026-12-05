@@ -75,6 +75,10 @@ object PazItemModelProperties {
         ItemProperties.register(item("baron_staff"), USING, fn { stack, _, entity ->
             bool(entity != null && entity.isUsingItem && entity.useItem == stack)
         })
+        // 26.1 sun_staff: condition using_item
+        ItemProperties.register(item("sun_staff"), USING, fn { stack, _, entity ->
+            bool(entity != null && entity.isUsingItem && entity.useItem == stack)
+        })
     }
 
     @JvmStatic
@@ -94,6 +98,11 @@ object PazItemModelProperties {
         event.register({ stack, tintIndex ->
             if (tintIndex == 0 && !isOpenedLetter(stack)) FastColor.ARGB32.opaque(DyedItemColor.getOrDefault(stack, -3523278)) else -1
         }, item("letter"))
+        // 26.1 reward_letter: "tints": [{"type": "minecraft:custom_model_data", "index": 0, "default": -3523278}]
+        event.register({ stack, tintIndex ->
+            if (tintIndex != 0) -1
+            else FastColor.ARGB32.opaque(if (hasNonDefault(stack, DataComponents.CUSTOM_MODEL_DATA)) stack.get(DataComponents.CUSTOM_MODEL_DATA)!!.value else -3523278)
+        }, item("reward_letter"))
     }
 
     private fun item(path: String) = BuiltInRegistries.ITEM.get(pazResource(path))

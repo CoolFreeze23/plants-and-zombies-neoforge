@@ -3,7 +3,6 @@ package joshxviii.plantz.gui
 import joshxviii.plantz.inventory.MailboxMenu
 import joshxviii.plantz.networking.SendMailRequestPayload
 import joshxviii.plantz.pazResource
-import joshxviii.plantz.renderer.outlineText
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
@@ -73,7 +72,8 @@ class MailboxScreen(
     }
 
     fun initSendButton(x: Int, y: Int): Button {
-        val btn = PazButton(x, y, 20, 14,
+        val btn = PazButton(
+            x, y, 20, 14,
             { onSendPressed() },
             SEND_BUTTON, SEND_BUTTON_HOVER, SEND_BUTTON_PRESS,
             { menu.mailSlot.hasItem() && menu.selectedMailboxPos != null },

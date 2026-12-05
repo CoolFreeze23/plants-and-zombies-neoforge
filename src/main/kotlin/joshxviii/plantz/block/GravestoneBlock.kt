@@ -28,11 +28,12 @@ import net.minecraft.world.phys.shapes.Shapes
 import net.minecraft.world.phys.shapes.VoxelShape
 
 class GravestoneBlock(properties: Properties) : BaseEntityBlock(properties), SimpleWaterloggedBlock {
+    override fun codec(): MapCodec<out GravestoneBlock> { return BLOCK_CODEC }
     // 1.21.1 BaseEntityBlock defaults to INVISIBLE; 26.1 renders the block model
     override fun getRenderShape(state: BlockState): RenderShape = RenderShape.MODEL
 
     companion object {
-        val CODEC: MapCodec<GravestoneBlock> = simpleCodec(::GravestoneBlock)
+        val BLOCK_CODEC: MapCodec<GravestoneBlock> = simpleCodec(::GravestoneBlock)
         val SHAPE: VoxelShape = Util.make {
             Shapes.or(
                 column(16.0, 6.0, 0.0, 2.0),
@@ -104,5 +105,4 @@ class GravestoneBlock(properties: Properties) : BaseEntityBlock(properties), Sim
         return super.updateShape(state, directionToNeighbour, neighbourState, level, pos, neighbourPos)
     }
 
-    override fun codec(): MapCodec<out GravestoneBlock> { return CODEC }
 }

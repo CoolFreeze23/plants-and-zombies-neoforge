@@ -1,0 +1,20 @@
+{
+  "fixed_time": 18000,
+  "has_skylight": true,
+  "has_ceiling": false,
+  "ultrawarm": false,
+  "natural": false,
+  "coordinate_scale": 1.0,
+  "bed_works": true,
+  "respawn_anchor_works": false,
+  "min_y": -64,
+  "height": 384,
+  "logical_height": 384,
+  "infiniburn": "#minecraft:infiniburn_end",
+  "effects": "plantz:gnome_space",
+  "ambient_light": 0.35,
+  "piglin_safe": false,
+  "has_raids": true,
+  "monster_spawn_light_level": 15,
+  "monster_spawn_block_light_limit": 0
+}

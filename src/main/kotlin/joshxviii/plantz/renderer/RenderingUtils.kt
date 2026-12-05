@@ -1,45 +1,79 @@
 package joshxviii.plantz.renderer
 
+import com.mojang.blaze3d.vertex.PoseStack
+import com.mojang.blaze3d.vertex.VertexConsumer
 import joshxviii.plantz.PazEntities
 import joshxviii.plantz.pazResource
 import joshxviii.plantz.renderer.entity.ProjectileRenderState
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.model.geom.ModelPart
 import joshxviii.plantz.compat.client.state.BlockEntityRenderState
 import joshxviii.plantz.compat.client.state.EntityRenderState
 import joshxviii.plantz.compat.client.state.LivingEntityRenderState
-import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.server.packs.resources.ResourceManager
 import joshxviii.plantz.compat.ARGB
-import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.entity.EntityType
-import kotlin.String
-import kotlin.collections.List
-import kotlin.collections.component1
-import kotlin.collections.component2
+import org.spongepowered.asm.mixin.Unique
+import java.util.Optional
 
-fun GuiGraphics.outlineText(font: Font, text: String, x: Int = 0, y: Int = 0, color: Int = 0xFFFFFF, outlineColor: Int = ARGB.multiply(color, 0x545454)) {
-    val c = Component.literal(text)
-    outlineText(font, c, x, y, color, outlineColor)
-}
+object RenderingUtils {
+    fun plane(
+        pose: PoseStack.Pose,
+        buffer: VertexConsumer,
+        lightCoords: Int,
+        color: Int = 0xFFFFFFF,
+    ) {
+        vertex(pose, buffer, -0.5f, -0.5f, color, 0f, 1f, lightCoords)
+        vertex(pose, buffer, 0.5f, -0.5f, color, 1f, 1f, lightCoords)
+        vertex(pose, buffer, 0.5f, 0.5f, color, 1f, 0f, lightCoords)
+        vertex(pose, buffer, -0.5f, 0.5f, color, 0f, 0f, lightCoords)
+    }
 
-fun GuiGraphics.outlineText(font: Font, text: Component, x: Int = 0, y: Int = 0, color: Int = 0xFFFFFF, outlineColor: Int = ARGB.multiply(color, 0x545454)) {
-    outlineText(font, text.visualOrderText, x, y, color, outlineColor)
-}
-
-fun GuiGraphics.outlineText(font: Font, text: FormattedCharSequence, x: Int = 0, y: Int = 0, color: Int = 0xFFFFFF, outlineColor: Int = ARGB.multiply(color, 0x545454)) {
-    drawString(font, text, x+1, y, ARGB.opaque(outlineColor), false)
-    drawString(font, text, x-1, y, ARGB.opaque(outlineColor), false)
-    drawString(font, text, x, y+1, ARGB.opaque(outlineColor), false)
-    drawString(font, text, x, y-1, ARGB.opaque(outlineColor), false)
-    drawString(font, text, x, y, ARGB.opaque(color), false)
+    fun vertex(
+        pose: PoseStack.Pose,
+        buffer: VertexConsumer,
+        x: Float,
+        y: Float,
+        color: Int,
+        u: Float,
+        v: Float,
+        lightCoords: Int,
+        overlay: Int = OverlayTexture.NO_OVERLAY
+    ) {
+        buffer.addVertex(pose, x, y, 0.0f)
+            .setColor(ARGB.red(color), ARGB.green(color), ARGB.blue(color), ARGB.alpha(color))
+            .setUv(u, v)
+            .setOverlay(overlay)
+            .setLight(lightCoords)
+            .setNormal(pose, 0.0f, 1.0f, 0.0f)
+    }
 }
 
 // MODEL RENDERING
-fun ModelPart.getChildOrNull(name: String): ModelPart? = if (this.hasChild(name)) this.getChild(name) else null
+fun ModelPart?.getChildOrNull(name: String): ModelPart? = if (this?.hasChild(name) == true) this.getChild(name) else null
+
+fun ModelPart?.findOrNull(name: String): ModelPart? {
+    val found = getChildOrNull(name)
+    if (found != null) return found
+    val children = this?.allParts?.toList() ?: return null
+    for (child in children) return child.findOrNull(name)
+    return null
+}
+
+fun ModelPart?.scale(scale: Float) {
+    this?.xScale = scale
+    this?.yScale = scale
+    this?.zScale = scale
+}
+
+@Unique
+fun ModelPart.scaleDownRotation(scale: Float) {
+    xRot *= scale
+    yRot *= scale
+    zRot *= scale
+}
 
 fun List<String>.permutationsDescending(): List<String> = buildList {
     add(this@permutationsDescending.joinToString("_"))
@@ -48,7 +82,29 @@ fun List<String>.permutationsDescending(): List<String> = buildList {
     }
 }
 
+private val resolvedTextureCache = HashMap<String, Optional<ResourceLocation>>()
+private val textureExistsCache = HashMap<ResourceLocation, Boolean>()
+
+fun clearTextureResolutionCache() {
+    resolvedTextureCache.clear()
+    textureExistsCache.clear()
+}
+
 fun resolveTextureLocation(base: String, rm: ResourceManager, suffixes: List<String> = listOf()): ResourceLocation? {
+    val key = buildString {
+        append(base)
+        for (suffix in suffixes) {
+            append('\u0001')
+            append(suffix)
+        }
+    }
+    resolvedTextureCache[key]?.let { return it.orElse(null) }
+    val found = findTextureLocation(base, rm, suffixes)
+    resolvedTextureCache[key] = Optional.ofNullable(found)
+    return found
+}
+
+private fun findTextureLocation(base: String, rm: ResourceManager, suffixes: List<String>): ResourceLocation? {
     for (suffix in suffixes.permutationsDescending()) {
         if (suffix.isEmpty()) break
         val candidate = pazResource("${base}_${suffix}.png")
@@ -82,11 +138,13 @@ fun EntityRenderState.getProjectileTextureLocation(emissive: Boolean = false): R
     val entityName = entityType.toShortString().lowercase()
     val path = "${ProjectileRenderState.TEXTURE_PATH}/${entityName}${if (emissive) "_emissive" else ""}.png"
     val texture = pazResource(path)
-    val isValid = Minecraft.getInstance().resourceManager.getResource(texture).isPresent
+    val isValid = textureExistsCache.getOrPut(texture) {
+        Minecraft.getInstance().resourceManager.getResource(texture).isPresent
+    }
     return if (isValid) texture else null
 }
 
-fun EntityRenderState.getTextureLocation(basePath: String, suffixes: MutableList<String> = mutableListOf()): ResourceLocation {
+fun EntityRenderState.getTextureLocation(basePath: String, suffixes: List<String> = emptyList()): ResourceLocation {
     val entityName = entityType.toShortString().lowercase()
     val base = "${basePath}/${entityName}/${entityName}"
     val rm = Minecraft.getInstance().resourceManager
@@ -95,10 +153,10 @@ fun EntityRenderState.getTextureLocation(basePath: String, suffixes: MutableList
     return textureLocation?: pazResource("${base}.png")
 }
 
-fun EntityRenderState.getEmissiveTextureLocation(basePath: String, suffixes: MutableList<String> = mutableListOf()): ResourceLocation? {
+fun EntityRenderState.getEmissiveTextureLocation(basePath: String, suffixes: List<String> = emptyList()): ResourceLocation? {
     val entityName = entityType.toShortString().lowercase()
     val base = "${basePath}/${entityName}/${entityName}"
     val rm = Minecraft.getInstance().resourceManager
 
-    return resolveTextureLocation(base, rm, suffixes.apply { add("emissive") })
+    return resolveTextureLocation(base, rm, suffixes + "emissive")
 }

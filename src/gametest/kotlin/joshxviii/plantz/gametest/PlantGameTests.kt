@@ -496,7 +496,7 @@ object PlantGameTests {
         zombie.toughen()
         nut.roll(Vec3(1.0, 0.0, 0.0))
         helper.succeedWhen {
-            helper.assertTrue(nut.isRemoved, "explode-o-nut did not explode: ${describe(nut)} rolling=${nut.isRolling} at ${helper.relativePosition(nut)} zombie ${describe(zombie)}")
+            helper.assertTrue(nut.isRemoved, "explode-o-nut did not explode: ${describe(nut)} rolling=${nut.rolling} at ${helper.relativePosition(nut)} zombie ${describe(zombie)}")
             helper.assertHurt(zombie, "explosion missed")
         }
     }

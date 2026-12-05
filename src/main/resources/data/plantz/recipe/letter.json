@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": [
+      {
+        "item": "minecraft:paper"
+      }
+    ],
+    "*": [
+      {
+        "item": "plantz:newspaper"
+      }
+    ]
+  },
+  "pattern": [
+    "###",
+    "***"
+  ],
+  "result": {
+    "count": 1,
+    "id": "plantz:letter"
+  }
+}

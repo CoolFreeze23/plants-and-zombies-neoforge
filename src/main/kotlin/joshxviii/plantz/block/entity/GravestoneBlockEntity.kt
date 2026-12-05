@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockState
 import joshxviii.plantz.compat.ValueInput
 import joshxviii.plantz.compat.ValueOutput
 import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.Vec3
 import java.util.UUID
 import kotlin.jvm.optionals.getOrDefault
 
@@ -35,7 +36,9 @@ class GravestoneBlockEntity(
     companion object {
         private const val SPAWN_DELAY_MIN = 400
         private const val SPAWN_DELAY_MAX = 600
-        private const val MAX_ZOMBIES = 4
+        private const val ZOMBIE_DETECTION_RADIUS = 32.0
+        private const val MAX_TRACKED_ZOMBIES = 2
+        private const val MAX_NEARBY_ZOMBIES = 3
 
         fun tick(level: Level, pos: BlockPos, state: BlockState, blockEntity: GravestoneBlockEntity) {
             if (level.isClientSide || level !is ServerLevel) return
@@ -73,20 +76,20 @@ class GravestoneBlockEntity(
 
     private fun canSpawn(level: ServerLevel, pos: BlockPos): Boolean {
         if ( !isDarkEnough(level) && !level.getBiome(pos).`is`(PazTags.Biomes.GRAVESTONE_IGNORE_BRIGHTNESS) ) return false
-
+        val centerPos = Vec3.atCenterOf(pos)
         val nearbyPlayer = level.getNearestPlayer(
-            pos.center.x,
-            pos.center.y,
-            pos.center.z,
+            centerPos.x,
+            centerPos.y,
+            centerPos.z,
             PazConfig.GRAVESTONE_ACTIVATION_RANGE,
             true
         )
         if (nearbyPlayer == null) return false
 
-        val aabb = AABB.ofSize(pos.center, 32.0, 16.0, 32.0)
+        val aabb = AABB.ofSize(centerPos, ZOMBIE_DETECTION_RADIUS, 16.0, ZOMBIE_DETECTION_RADIUS)
         val nearbyZombies = level.getEntitiesOfClass(Zombie::class.java, aabb) { it.isAlive }
 
-        return trackedZombieIds.size < MAX_ZOMBIES && nearbyZombies.size < MAX_ZOMBIES
+        return trackedZombieIds.size < MAX_TRACKED_ZOMBIES && nearbyZombies.size < MAX_NEARBY_ZOMBIES
     }
 
     private fun trySpawnZombie(level: ServerLevel, pos: BlockPos) {
@@ -103,9 +106,10 @@ class GravestoneBlockEntity(
             true,
             false
         ) ?: return
-        zombie.setPersistenceRequired()
 
         if (!level.addFreshEntity(zombie)) return
+        val centerPos = Vec3.atCenterOf(pos)
+        val spawnPosCenter = Vec3.atCenterOf(spawnPos)
         trackedZombieIds.add(zombie.uuid)
         setChanged()
 
@@ -113,16 +117,16 @@ class GravestoneBlockEntity(
         ticksSinceLastSpawn = 0
         level.sendParticles(
             PazServerParticles.ZOMBIE_OMEN,
-            pos.center.x,
-            pos.center.y,
-            pos.center.z,
+            centerPos.x,
+            centerPos.y,
+            centerPos.z,
             4, 0.25, 0.125, 0.25, 0.0
         )
         level.sendParticles(
             PazServerParticles.ZOMBIE_OMEN,
-            spawnPos.center.x,
-            spawnPos.center.y,
-            spawnPos.center.z,
+            spawnPosCenter.x,
+            spawnPosCenter.y,
+            spawnPosCenter.z,
             3, 0.15, 0.0, 0.15, 0.0
         )
         level.playSound(null, pos, PazSounds.APPLY_ZOMBIE_OMEN, SoundSource.BLOCKS, 0.75f, 2.0f)

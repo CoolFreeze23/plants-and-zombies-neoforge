@@ -118,7 +118,7 @@ class GardeningGloveItem(properties: Properties) : Item(properties) {
         }
         if (!isHolding) {
             player?.let{
-                return PlantHeadAttachment.potHelmetPlaceInteraction(level, context.clickedPos, player)
+                return PlantHeadAttachment.placeWornPlant(player, level, context.clickedPos, context.clickedFace)
             }
             return InteractionResult.PASS // 26.1 TRY_WITH_EMPTY_HAND
         }
@@ -170,12 +170,12 @@ class GardeningGloveItem(properties: Properties) : Item(properties) {
         plantData.loadInto(plantEntity)
         plantEntity.moveTo(pos)
         plantEntity.playSound(SoundEvents.SNOWBALL_THROW,  0.4f, 0.6f)
-        if (plantEntity is WallNut) plantEntity.roll(lookAngle, power = 0.7f * lobbingLevel)
-        else plantEntity.applyImpulse(lookAngle.scale(0.65 + 0.5 * lobbingLevel))
         if (!level.addFreshEntity(plantEntity)) {
             plantEntity.discard()
             return
         }
+        if (plantEntity is WallNut) plantEntity.roll(lookAngle, power = 0.7f * lobbingLevel)
+        else plantEntity.applyImpulse(lookAngle.scale(0.65 + 0.5 * lobbingLevel))
         removePlant(stack, livingEntity, livingEntity.usedItemHand)
     }
 

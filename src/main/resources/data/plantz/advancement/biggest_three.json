@@ -12,16 +12,7 @@
   },
   "parent": "plantz:bigger_three",
   "criteria": {
-    "plantz:all_star": {
-      "trigger": "minecraft:player_killed_entity",
-      "conditions": {
-        "entity": {
-          "type": "plantz:robo_zombie",
-          "nbt": "{\"variant\":\"general\"}"
-        }
-      }
-    },
-    "plantz:disco_zombie": {
+    "plantz:baron_von_bats": {
       "trigger": "minecraft:player_killed_entity",
       "conditions": {
         "entity": {
@@ -29,7 +20,16 @@
         }
       }
     },
-    "plantz:zombie_yeti": {
+    "plantz:electric_slide": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": {
+          "type": "plantz:electric_slide",
+          "nbt": "{\"variant\":\"boogaloo\"}"
+        }
+      }
+    },
+    "plantz:gargantuar": {
       "trigger": "minecraft:player_killed_entity",
       "conditions": {
         "entity": {

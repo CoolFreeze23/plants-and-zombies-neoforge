@@ -15,16 +15,30 @@
           "functions": [
             {
               "count": {
-                "min": 1,
+                "type": "minecraft:uniform",
+                "min": 2,
                 "max": 3
               },
               "function": "minecraft:set_count"
             }
           ],
-          "name": "plantz:brainz_alloy"
+          "name": "plantz:brain"
         }
       ],
-      "rolls": 1
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:entity_properties",
+          "entity": "attacker",
+          "predicate": {
+            "type": "#plantz:drop_loot_when_killed_by"
+          }
+        },
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.15
+        }
+      ]
     }
   ],
   "random_sequence": "minecraft:entities/super_brainz"

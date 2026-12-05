@@ -4,20 +4,25 @@ import com.mojang.blaze3d.vertex.PoseStack
 import joshxviii.plantz.PazEntities
 import joshxviii.plantz.entity.plant.Plant
 import joshxviii.plantz.entity.plant.Pumpkin
+import joshxviii.plantz.model.plants.PumpkinHelmetModel
 import joshxviii.plantz.model.plants.PumpkinModel
 import joshxviii.plantz.compat.client.model.EntityModel
 import joshxviii.plantz.compat.client.renderer.SubmitNodeCollector
+import joshxviii.plantz.renderer.entity.plant.PlantRenderState.Companion.TEXTURE_PATH
+import joshxviii.plantz.renderer.getTextureLocation
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import joshxviii.plantz.compat.client.CameraRenderState
+import net.minecraft.resources.ResourceLocation
 
 class PumpkinRenderer(
     context: EntityRendererProvider.Context,
-    private val defaultModel: EntityModel<PlantRenderState> = PumpkinModel(context.bakeLayer(PumpkinModel.LAYER_LOCATION)),
+    private var defaultModel: EntityModel<PlantRenderState> = PumpkinModel(context.bakeLayer(PumpkinModel.LAYER_LOCATION)),
 ): PlantRenderer(
     defaultModel,
     context,
     null
 ) {
+    val pumpkinHelmetModel = PumpkinHelmetModel(context.bakeLayer(PumpkinHelmetModel.LAYER_LOCATION))
 
     override fun submit(
         state: PlantRenderState,
@@ -25,6 +30,8 @@ class PumpkinRenderer(
         collector: SubmitNodeCollector,
         camera: CameraRenderState
     ) {
+        (state as PumpkinRenderState)
+        model = if (state.helmetMode) pumpkinHelmetModel else defaultModel
         super.submit(state, poseStack, collector, camera)
     }
 
@@ -36,10 +43,19 @@ class PumpkinRenderer(
         (state as PumpkinRenderState)
         (entity as Pumpkin)
         super.extractRenderState(entity, state, partialTick)
+        if (state.renderedByWearer) state.helmetMode = true
+
+    }
+
+    override fun getTextureLocation(state: PlantRenderState): ResourceLocation {
+        (state as PumpkinRenderState)
+        if (!state.helmetMode) return state.bodyTexture ?: state.getTextureLocation(TEXTURE_PATH, state.bodySuffixes)
+        return state.getTextureLocation(TEXTURE_PATH, state.bodySuffixes + "helmet")
     }
 }
 
 class PumpkinRenderState : PlantRenderState() {
+    var helmetMode: Boolean = false
     init {
         pumpkinArmor = -1f
         entityType = PazEntities.PUMPKIN

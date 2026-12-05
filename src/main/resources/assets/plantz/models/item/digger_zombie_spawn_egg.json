@@ -1,3 +1,11 @@
 {
-  "parent": "plantz:item/spawn_egg/digger_zombie"
+  "parent": "plantz:item/spawn_egg/digger_zombie/digger_zombie",
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "plantz:item/spawn_egg/digger_zombie/explorer"
+    }
+  ]
 }

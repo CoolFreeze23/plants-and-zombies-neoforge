@@ -1,15 +1,16 @@
 package joshxviii.plantz
 
+import net.minecraft.sounds.SoundEvent
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.resources.ResourceLocation
-import joshxviii.plantz.item.component.BlockBreakChanceComponent
 import joshxviii.plantz.PazEntities.ALL_STAR
 import joshxviii.plantz.PazEntities.BACKUP_DANCER
 import joshxviii.plantz.PazEntities.BARON_VON_BATS
 import joshxviii.plantz.PazEntities.BROWN_COAT
 import joshxviii.plantz.PazEntities.DIGGER_ZOMBIE
 import joshxviii.plantz.PazEntities.DISCO_ZOMBIE
+import joshxviii.plantz.PazEntities.ELECTRIC_SLIDE
 import joshxviii.plantz.PazEntities.ELECTRO_TURRET
 import joshxviii.plantz.PazEntities.ENGINEER_ZOMBIE
 import joshxviii.plantz.PazEntities.GARGANTUAR
@@ -19,6 +20,7 @@ import joshxviii.plantz.PazEntities.IMP
 import joshxviii.plantz.PazEntities.NEWSPAPER_ZOMBIE
 import joshxviii.plantz.PazEntities.PIRATE_CAPTAIN
 import joshxviii.plantz.PazEntities.PIRATE_CAPTAIN_GHOST
+import joshxviii.plantz.PazEntities.RA_ZOMBIE
 import joshxviii.plantz.PazEntities.ROBO_ZOMBIE
 import joshxviii.plantz.PazEntities.SOLDIER_ZOMBIE
 import joshxviii.plantz.PazEntities.SUPER_BRAINZ
@@ -34,6 +36,7 @@ import joshxviii.plantz.item.component.*
 import joshxviii.plantz.item.crafting.TransmuteRecipe
 import joshxviii.plantz.recipe.DoorShieldRecipe
 import net.minecraft.core.Direction
+import net.minecraft.core.Holder
 import net.minecraft.core.HolderSet
 import net.minecraft.core.Registry
 import net.minecraft.core.component.DataComponentMap
@@ -45,16 +48,22 @@ import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
 import net.minecraft.tags.DamageTypeTags
 import net.minecraft.tags.ItemTags
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.InteractionResultHolder
 import net.minecraft.world.damagesource.DamageType
+import net.minecraft.world.effect.MobEffectInstance
+import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.*
 import net.minecraft.world.entity.ai.attributes.AttributeModifier
 import net.minecraft.world.entity.ai.attributes.Attributes
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.food.FoodProperties
 import net.minecraft.world.item.*
 import net.minecraft.world.item.Item.BASE_ATTACK_DAMAGE_ID
 import net.minecraft.world.item.Item.BASE_ATTACK_SPEED_ID
 import net.minecraft.world.item.Items.GLASS_BOTTLE
 import net.minecraft.world.item.component.ItemAttributeModifiers
+import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.DispenserBlock
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
@@ -69,6 +78,16 @@ object PazItems {
     val SUN: Item = registerItem(
         "sun", ::SunItem,
         properties = Item.Properties()
+    )
+    @JvmField
+    val BRAIN: Item = registerItem(
+        "brain",
+        properties = Item.Properties()
+            .food(FoodProperties.Builder().nutrition(5).saturationModifier(0.1F)
+                // 26.1 Consumables.defaultFood().onConsume(ApplyStatusEffectsConsumeEffect(...)) (GENERIC_EAT is the default sound)
+                .effect(MobEffectInstance(MobEffects.HUNGER, 180, 3), 1.0f)
+                .effect(MobEffectInstance(MobEffects.CONFUSION, 200, 0), 1.0f)
+                .build())
     )
     @JvmField
     val SUN_BOTTLE: Item = registerItem(
@@ -133,7 +152,7 @@ object PazItems {
     @JvmField
     val TACO: Item = registerItem(
         "taco",
-        properties = Item.Properties().food(FoodProperties.Builder().nutrition(9).saturationModifier(1.1f).build())
+        properties = Item.Properties().food(FoodProperties.Builder().nutrition(10).saturationModifier(1.1f).build())
     )
     @JvmField
     val DOOR_SHIELD: Item = registerItem(
@@ -143,7 +162,7 @@ object PazItems {
             .component(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.builder()
                 .add(
                     Attributes.ARMOR,
-                    AttributeModifier(pazResource("door_armor"), 2.0, AttributeModifier.Operation.ADD_VALUE),
+                    AttributeModifier(pazResource("door_shield"), 2.0, AttributeModifier.Operation.ADD_VALUE),
                     EquipmentSlotGroup.HAND
                 ).build())
             .component(PazComponents.DOOR_SHIELD, DoorShieldComponent())
@@ -155,7 +174,6 @@ object PazItems {
                 disableSound = SoundEvents.SHIELD_BREAK
             ))
     )
-    const val DUCKY_TUBE_DAMAGE_INTERVAL = 45
     @JvmField
     val DUCKY_TUBE: Item = registerItem(
         "ducky_tube", ::DuckTubeItem, // 26.1 EQUIPPABLE(LEGS) + repairable(PHANTOM_MEMBRANE): see DuckTubeItem
@@ -174,14 +192,14 @@ object PazItems {
     val COFFIN: Item = registerItem(
         "coffin", ::CoffinItem, // 26.1 EQUIPPABLE(CHEST), repairable(PLANKS), enchantable(1), BREAK_SOUND: see CoffinItem
         properties = Item.Properties()
-            .durability(80)
+            .durability(60)
             .component(PazComponents.WORN_BODY_BLOCKER, WornBodyBlockerComponent)
             .component(PazComponents.BLOCKS_ATTACKS, BlocksAttacks(
                 0.0f,
                 1.0f,
                 listOf(BlocksAttacks.DamageReduction(360.0f, 0.0f, 1.0f)),
                 blockSound = SoundEvents.SHIELD_BLOCK,
-                disableSound = SoundEvents.SHIELD_BREAK
+                disableSound = SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR
             ))
     )
     @JvmField val WHITE_BALLOON: Item = registerItem("white_balloon", {BalloonItem(it, DyeColor.WHITE)}, properties = Item.Properties())
@@ -218,12 +236,19 @@ object PazItems {
         DyeColor.MAGENTA to    MAGENTA_BALLOON,
         DyeColor.PINK to       PINK_BALLOON
     )
-
     @JvmField
     val DYE_BLASTER: Item = registerItem(
         "dye_blaster", ::DyeBlasterItem, // 26.1 repairable(BRAINZ_ALLOY): DyeBlasterItem.isValidRepairItem
         properties = Item.Properties()
-            .durability(685) // 26.1 enchantable(1): DyeBlasterItem.getEnchantmentValue
+            .durability(855) // 26.1 enchantable(1): DyeBlasterItem.getEnchantmentValue
+            .stacksTo(1)
+    )
+    @JvmField
+    val SUN_STAFF: Item = registerItem(
+        "sun_staff", ::SunStaffItem,
+        properties = Item.Properties()
+            .rarity(Rarity.RARE) // 26.1 useCooldown(2), enchantable(1): see SunStaffItem
+            .durability(560)
             .stacksTo(1)
     )
     @JvmField
@@ -232,6 +257,20 @@ object PazItems {
         properties = Item.Properties()
             .rarity(Rarity.EPIC) // 26.1 useCooldown(1), enchantable(1): see BaronStaffItem
             .durability(560)
+    )
+    @JvmField
+    val ROLLER_SKATES: Item = registerItem(
+        "roller_skates", ::RollerSkatesItem, // 26.1 EQUIPPABLE(FEET, roller_skates asset), repairable(BRAINZ_ALLOY), enchantable(1): see RollerSkatesItem
+        properties = Item.Properties()
+            .rarity(Rarity.RARE)
+            .durability(750)
+            .attributes(
+                ItemAttributeModifiers.builder()
+                    .add(
+                        Attributes.MOVEMENT_SPEED,
+                        AttributeModifier(pazResource("roller_skates"), 0.75, AttributeModifier.Operation.ADD_MULTIPLIED_BASE),
+                        EquipmentSlotGroup.FEET
+                    ).build())
     )
     @JvmField
     val FOOTBALL_HELMET: Item = registerItem(
@@ -244,7 +283,21 @@ object PazItems {
                 DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.builder()
                     .add(
                         Attributes.ARMOR,
-                        AttributeModifier(pazResource("football_armor"), 2.0, AttributeModifier.Operation.ADD_VALUE),
+                        AttributeModifier(pazResource("football_helmet"), 2.0, AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.HEAD
+                    ).build()
+            )
+    )
+    @JvmField
+    val PARTY_HAT: Item = registerItem(
+        "party_hat", ::PartyHatItem, // 26.1 EQUIPPABLE(HEAD) with the leather equip sound, enchantable(1): see PartyHatItem
+        properties = Item.Properties()
+            .durability(85)
+            .component(
+                DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.builder()
+                    .add(
+                        Attributes.ARMOR,
+                        AttributeModifier(pazResource("party_hat"), 1.0, AttributeModifier.Operation.ADD_VALUE),
                         EquipmentSlotGroup.HEAD
                     ).build()
             )
@@ -264,6 +317,18 @@ object PazItems {
             .component(PazComponents.LETTER_DATA, LetterDataComponent())
     )
     @JvmField
+    val REWARD_LETTER: Item = registerItem(
+        "reward_letter", ::RewardLetterItem,
+        properties = Item.Properties()
+            .component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)
+    )
+    @JvmField
+    val ALMANAC: Item = registerItem(
+        "almanac", ::AlmanacItem,
+        properties = Item.Properties().stacksTo(1)
+            .component(PazComponents.ALMANAC_DATA, AlmanacDataComponent())
+    )
+    @JvmField
     val SEED_PACKET: Item = registerItem(
         "seed_packet", ::SeedPacketItem,
         properties = Item.Properties()
@@ -279,7 +344,7 @@ object PazItems {
     val PLANT_POT_HELMET: Item = registerItem(
         "plant_pot_helmet", ::PlantPotHelmetItem, // 26.1 EQUIPPABLE(HEAD) + repairable(BRICK): see PlantPotHelmetItem
         properties = Item.Properties()
-            .durability(185) // 26.1 enchantable(1): PlantPotHelmetItem.getEnchantmentValue
+            .durability(385) // 26.1 enchantable(1): PlantPotHelmetItem.getEnchantmentValue
             .rarity(Rarity.UNCOMMON)
     )
     @JvmField
@@ -300,6 +365,7 @@ object PazItems {
     @JvmField val BACKUP_DANCER_SPAWN_EGG: Item = registerSpawnEgg(BACKUP_DANCER)
     @JvmField val ALL_STAR_SPAWN_EGG: Item = registerSpawnEgg(ALL_STAR)
     @JvmField val GRAVE_DIGGER_SPAWN_EGG: Item = registerSpawnEgg(GRAVE_DIGGER)
+    @JvmField val RA_ZOMBIE_SPAWN_EGG: Item = registerSpawnEgg(RA_ZOMBIE)
     @JvmField val SOLDIER_ZOMBIE_SPAWN_EGG: Item = registerSpawnEgg(SOLDIER_ZOMBIE)
     @JvmField val ROBO_ZOMBIE_SPAWN_EGG: Item = registerSpawnEgg(ROBO_ZOMBIE)
     @JvmField val PIRATE_CAPTAIN_SPAWN_EGG: Item = registerSpawnEgg(PIRATE_CAPTAIN)
@@ -307,6 +373,7 @@ object PazItems {
     @JvmField val SUPER_BRAINZ_SPAWN_EGG: Item = registerSpawnEgg(SUPER_BRAINZ)
     @JvmField val IMP_SPAWN_EGG: Item = registerSpawnEgg(IMP)
     @JvmField val GARGANTUAR_SPAWN_EGG: Item = registerSpawnEgg(GARGANTUAR)
+    @JvmField val ELECTRIC_SLIDE_SPAWN_EGG: Item = registerSpawnEgg(ELECTRIC_SLIDE)
     @JvmField val BARON_VON_BATS_SPAWN_EGG: Item = registerSpawnEgg(BARON_VON_BATS)
     @JvmField val ZOMBAT_SPAWN_EGG: Item = registerSpawnEgg(ZOMBAT)
     @JvmField val ZOMBIE_GOAT_SPAWN_EGG: Item = registerSpawnEgg(ZOMBIE_GOAT)
@@ -366,15 +433,15 @@ object PazItems {
         builder.set(DataComponents.ATTRIBUTE_MODIFIERS, item.components().getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY)
             .withModifierAdded(
                 Attributes.ARMOR,
-                AttributeModifier(pazResource("bucket_armor"), 15.0, AttributeModifier.Operation.ADD_VALUE),
+                AttributeModifier(pazResource("bucket"), 15.0, AttributeModifier.Operation.ADD_VALUE),
                 EquipmentSlotGroup.HEAD
             ).withModifierAdded(
                 Attributes.ARMOR_TOUGHNESS,
-                AttributeModifier(pazResource("bucket_armor_toughness"), 8.0, AttributeModifier.Operation.ADD_VALUE),
+                AttributeModifier(pazResource("bucket"), 8.0, AttributeModifier.Operation.ADD_VALUE),
                 EquipmentSlotGroup.HEAD
             ).withModifierAdded(
                 Attributes.KNOCKBACK_RESISTANCE,
-                AttributeModifier(pazResource("bucket_knockback_resistance"), 0.15, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL),
+                AttributeModifier(pazResource("bucket"), 0.15, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL),
                 EquipmentSlotGroup.HEAD
             )
         )
@@ -443,7 +510,7 @@ object PazItems {
                                 EntitySelector.NO_SPECTATORS
                             )) {
                                 if (entity is PazZombie && !entity.canEquipBalloons()) continue
-                                if (entity != null) balloonEntity.setLeashedTo(entity, true)
+                                balloonEntity.setLeashedTo(entity, true)
                                 break
                             }
 
@@ -462,8 +529,20 @@ object PazItems {
         DispenserBlock.registerBehavior(PLANT_POT_MINECART, PlantPotMinecartItem.DISPENSE_ITEM_BEHAVIOR)
 
         // 26.1 Equippable items are dispensable onto mobs/players by default
-        listOf(FOOTBALL_HELMET, PLANT_POT_HELMET, DUCKY_TUBE, PazBlocks.CONE.asItem(), PazBlocks.BRAINZ_FLAG.asItem(), PazBlocks.PLANTZ_FLAG.asItem()).forEach {
+        listOf(FOOTBALL_HELMET, PLANT_POT_HELMET, DUCKY_TUBE, ROLLER_SKATES, PARTY_HAT, PazBlocks.CONE.asItem(), PazBlocks.BRAINZ_FLAG_BLOCK.asItem(), PazBlocks.PLANTZ_FLAG_BLOCK.asItem()).forEach {
             DispenserBlock.registerBehavior(it, ArmorItem.DISPENSE_ITEM_BEHAVIOR)
         }
     }
+}
+
+/** 26.1's party hat: EQUIPPABLE(HEAD) with the leather equip sound, enchantable(1). */
+private class PartyHatItem(properties: Item.Properties) : Item(properties), Equipable {
+    override fun getEquipmentSlot(): EquipmentSlot = EquipmentSlot.HEAD
+
+    override fun getEquipSound(): Holder<SoundEvent> = SoundEvents.ARMOR_EQUIP_LEATHER
+
+    override fun use(level: Level, player: Player, hand: InteractionHand): InteractionResultHolder<ItemStack> =
+        swapWithEquipmentSlot(level, player, hand, EquipmentSlot.HEAD)
+
+    override fun getEnchantmentValue(stack: ItemStack): Int = 1
 }

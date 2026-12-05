@@ -1,10 +1,13 @@
 package joshxviii.plantz
 
 import net.neoforged.neoforge.event.RegisterCommandsEvent
+import joshxviii.plantz.entity.blueprint_machines.LawnMower
 import joshxviii.plantz.command.PazCommands
 import joshxviii.plantz.block.entity.MailboxBlockEntity
-import joshxviii.plantz.block.entity.MailboxManager
-import joshxviii.plantz.block.entity.getMailboxMailQueue
+import joshxviii.plantz.api.MailboxManager
+import joshxviii.plantz.api.getMailboxMailQueue
+import joshxviii.plantz.api.getTimeMachineManager
+import joshxviii.plantz.block.entity.TimeMachineBlockEntity
 import joshxviii.plantz.networking.ServerConfigResponsePayload
 import joshxviii.plantz.recipe.DoorShieldRecipe
 import joshxviii.plantz.raid.ZombieRaids
@@ -23,6 +26,7 @@ import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent
 import net.neoforged.neoforge.event.entity.player.PlayerEvent
 import net.neoforged.neoforge.event.server.ServerStartingEvent
 import net.neoforged.neoforge.event.tick.LevelTickEvent
+import net.neoforged.neoforge.event.tick.ServerTickEvent
 import net.neoforged.neoforge.network.PacketDistributor
 import net.neoforged.neoforge.registries.DataPackRegistryEvent
 import net.neoforged.neoforge.registries.RegisterEvent
@@ -71,6 +75,7 @@ object PazMain {
 		bus.addListener { event: LevelTickEvent.Post ->
 			(event.level as? ServerLevel)?.let { it.getZombieRaids().tick(it) }
 		}
+		bus.addListener { event: ServerTickEvent.Post -> event.server.overworld().getTimeMachineManager().tick(event.server) }
 		// goal injection for vanilla mobs
 		bus.addListener { event: EntityJoinLevelEvent ->
 			if (!event.level.isClientSide) PazEntities.onEntityLoad(event.entity, event.level)
@@ -82,9 +87,10 @@ object PazMain {
 		if (FMLEnvironment.dist.isClient) PazClient.init(MOD_BUS)
 	}
 
-	/** Mailbox bookkeeping when a mailbox block entity loads on the server (Fabric's BLOCK_ENTITY_LOAD). */
+	/** Mailbox and time machine bookkeeping when their block entities load on the server (Fabric's BLOCK_ENTITY_LOAD). */
 	@JvmStatic
 	fun onBlockEntityLoad(blockEntity: BlockEntity, level: ServerLevel) {
+		(blockEntity as? TimeMachineBlockEntity)?.let { level.getTimeMachineManager().register(it) }
 		(blockEntity as? MailboxBlockEntity)?.let {
 			MailboxManager.registerMailbox(level, it)
 			level.getMailboxMailQueue().deliverTo(it)
@@ -108,6 +114,7 @@ object PazMain {
 		PazEffects.initialize()
 		PazCreativeTabs.initialize()
 		PazEntities.initialize()
+		LawnMower.registerInteractionLock()
 		PazDamageTypes.initialize()
 		PazCriteria.initialize()
 		PazDataSerializers.initialize()
@@ -117,5 +124,8 @@ object PazMain {
 		PazJukeboxSongs.initialize()
 		PazBiomeModifiers.initialize()
 		PazEnchantments.initialize()
+		PazPoiTypes.initialize()
+		PazWorldGen.initialize()
+		PlantHeadAttachment.register()
 	}
 }

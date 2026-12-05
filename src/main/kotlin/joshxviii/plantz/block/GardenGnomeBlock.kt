@@ -39,11 +39,12 @@ class GardenGnomeBlock(
     properties: Properties,
     color: GardenGnomeColor = GardenGnomeColor.BLUE
 ) : BaseEntityBlock(properties), SimpleWaterloggedBlock {
+    override fun codec(): MapCodec<out GardenGnomeBlock> { return BLOCK_CODEC }
     // 1.21.1 BaseEntityBlock defaults to INVISIBLE; 26.1 renders the block model
     override fun getRenderShape(state: BlockState): RenderShape = RenderShape.MODEL
 
     companion object {
-        val CODEC: MapCodec<GardenGnomeBlock> = simpleCodec(::GardenGnomeBlock)
+        val BLOCK_CODEC: MapCodec<GardenGnomeBlock> = simpleCodec(::GardenGnomeBlock)
         val SHAPE: VoxelShape = Util.make {
             column(6.0, 0.0, 12.0)
         }
@@ -123,7 +124,6 @@ class GardenGnomeBlock(
         return canSupportCenter(level, pos.relative(direction), direction.opposite)
     }
 
-    override fun codec(): MapCodec<out GardenGnomeBlock> { return CODEC }
     override fun newBlockEntity(worldPosition: BlockPos, blockState: BlockState): BlockEntity = GardenGnomeBlockEntity(worldPosition, blockState)
 }
 

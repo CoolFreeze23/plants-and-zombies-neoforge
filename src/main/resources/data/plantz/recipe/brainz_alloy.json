@@ -4,35 +4,20 @@
   "group": "brainz_alloy",
   "ingredients": [
     {
-      "item": "plantz:brainzium"
+      "item": "plantz:brain"
+    },
+    {
+      "item": "minecraft:gold_ingot"
     },
     {
       "item": "minecraft:copper_ingot"
-    },
-    {
-      "item": "minecraft:copper_ingot"
-    },
-    {
-      "item": "minecraft:copper_ingot"
-    },
-    {
-      "item": "minecraft:copper_ingot"
-    },
-    {
-      "item": "minecraft:iron_ingot"
-    },
-    {
-      "item": "minecraft:iron_ingot"
-    },
-    {
-      "item": "minecraft:iron_ingot"
     },
     {
       "item": "minecraft:iron_ingot"
     }
   ],
   "result": {
-    "count": 16,
+    "count": 1,
     "id": "plantz:brainz_alloy"
   }
 }

@@ -1,20 +1,23 @@
 package joshxviii.plantz.gui
 
 import joshxviii.plantz.PazBlocks
-import joshxviii.plantz.PazConfig
 import joshxviii.plantz.PazNetwork
 import joshxviii.plantz.entity.zombie.PazZombie
 import joshxviii.plantz.mixin.client.GameRendererAccessor
 import joshxviii.plantz.getHeldBalloons
+import joshxviii.plantz.raid.ZombieRaid.Companion.RAID_DISTANCE
 import joshxviii.plantz.raid.isActiveInRaid
-import joshxviii.plantz.renderer.entity.zombie.PazZombieRenderer
-import joshxviii.plantz.compat.client.model.HumanoidModel
+import joshxviii.plantz.raid.isBoss
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.resources.ResourceLocation
+import joshxviii.plantz.compat.client.model.EntityModel
+import joshxviii.plantz.compat.client.renderer.LivingEntityRenderer
+import joshxviii.plantz.compat.client.state.LivingEntityRenderState
+import joshxviii.plantz.renderer.entity.zombie.PazZombieRenderState
+import joshxviii.plantz.renderer.entity.zombie.PazZombieRenderer
 import net.minecraft.util.Mth
-import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.monster.Zombie
 import net.minecraft.world.item.ItemStack
@@ -28,8 +31,8 @@ object ZombieHudMarkers {
 
     const val ICON_SIZE = 8
 
-    private const val MIN_DISTANCE = 10.0
-    private const val MAX_DISTANCE = 96.0
+    private const val MIN_DISTANCE = 6.0
+    private const val MIN_FORCED_DISTANCE = 50.0
 
     fun renderIcons(graphics: GuiGraphics, deltaTracker: DeltaTracker) {
         val mc = Minecraft.getInstance()
@@ -55,22 +58,35 @@ object ZombieHudMarkers {
     fun headIcon(graphics: GuiGraphics, zombie: Zombie, x: Int, y: Int) {
         val mc = Minecraft.getInstance()
         val partial = mc.timer.getGameTimeDeltaPartialTick(false)
-        val pazZombie = zombie as? PazZombie ?: return
-        val renderer = mc.entityRenderDispatcher.getRenderer(pazZombie) as? PazZombieRenderer ?: return
+        val baseRenderer = mc.entityRenderDispatcher.getRenderer(zombie)
+        @Suppress("UNCHECKED_CAST")
+        val renderer = baseRenderer as? LivingEntityRenderer<LivingEntity, LivingEntityRenderState, EntityModel<LivingEntityRenderState>> ?: return
         // 26.1 entityRenderDispatcher.extractEntity(zombie, partial): extract into a fresh state
         val state = renderer.createRenderState()
         try {
-            state.compatEntity = pazZombie
+            state.compatEntity = zombie
             state.compatPartialTick = partial
-            renderer.extractRenderState(pazZombie, state, partial)
+            renderer.extractRenderState(zombie, state, partial)
         } finally {
             state.compatEntity = null
         }
-        // Only the bare head part is drawn below, so the other 26.1 pose overrides on the state
-        // (walk animation, rotations, cleared hand items) have no effect and are skipped.
-        state.headOnly = true
+        // state to render model as; only the head is drawn, so the cleared hand items 26.1 also set are skipped
+        state.walkAnimationPos = 0f
+        state.walkAnimationSpeed = 0f
+        state.deathTime = 0f
+        state.isBaby = zombie.isBaby
+        state.yRot = 0f
+        state.xRot = 0f
+        state.bodyRot = 0f
+        (state as? PazZombieRenderState)?.let {
+            it.isAngry = true
+            it.headOnly = true
+            it.movementDirection = Vec3.ZERO
+        }
+        if (state.isInvisible) return
 
-        val model = if(state.isBaby) renderer.babyModel else renderer.defaultModel
+        // the compat AgeableMobRenderer only picks its baby model while drawing
+        val model = (baseRenderer as? PazZombieRenderer)?.let { if (state.isBaby) it.babyModel ?: it.defaultModel else it.defaultModel } ?: renderer.model
         val texture = renderer.getTextureLocation(state)
 
         val cx = x + ICON_SIZE * 0.5
@@ -78,17 +94,16 @@ object ZombieHudMarkers {
         val baseScale = ICON_SIZE * 2.0f
 
         // outline
-        //submitHead(graphics, zombie, model, texture, zombie.getItemBySlot(EquipmentSlot.HEAD), cx, cy, baseScale * state.scale, outlinePad = 1.15f)
-
+        submitHead(graphics, zombie, model, texture, cx, cy, baseScale * state.scale, outlinePad = 1.15f)
         // head icon
+        submitHead(graphics, zombie, model, texture, cx, cy, baseScale * state.scale)
 
-        // TODO I should probably take a screen shot when resources are loaded of each entity in the zombie raider tag list and save the head marker image to reuse here
-        submitHead(graphics, zombie, model, texture, zombie.getItemBySlot(EquipmentSlot.HEAD), cx, cy, baseScale * state.scale)
+        // flag icon
+        if (zombie.mainHandItem.`is`(PazBlocks.BRAINZ_FLAG_BLOCK.asItem()) || zombie.offhandItem.`is`(PazBlocks.BRAINZ_FLAG_BLOCK.asItem())) submitItem(graphics,
+            PazBlocks.BRAINZ_FLAG_BLOCK.asItem().defaultInstance, cx, cy, baseScale)
 
-        if (zombie.mainHandItem.`is`(PazBlocks.BRAINZ_FLAG.asItem()) || zombie.offhandItem.`is`(PazBlocks.BRAINZ_FLAG.asItem())) submitItem(graphics,
-            PazBlocks.BRAINZ_FLAG.asItem().defaultInstance, cx, cy, baseScale)
-
-        val balloon = pazZombie.getHeldBalloons().firstOrNull()
+        //balloon icon
+        val balloon = (zombie as? PazZombie)?.getHeldBalloons()?.firstOrNull()
         if (balloon != null) submitItem(graphics, balloon.pickResult, cx, cy-8, baseScale)
     }
 
@@ -109,15 +124,16 @@ object ZombieHudMarkers {
     private fun submitHead(
         graphics: GuiGraphics,
         zombie: Zombie,
-        model: HumanoidModel<*>,
+        model: EntityModel<*>,
         texture: ResourceLocation,
-        itemStack: ItemStack,
         cx: Double,
         cy: Double,
         scale: Float,
         outlinePad: Float = 0f
     ) {
-        HeadHudMarker(zombie, model, texture, itemStack, cx, cy, scale, outlinePad).render(graphics)
+        for (segment in HeadHudMarker.build(zombie, model, texture, cx, cy, scale, outlinePad)) {
+            segment.render(graphics)
+        }
     }
 
     fun collect(client: Minecraft): List<Marker> {
@@ -130,14 +146,14 @@ object ZombieHudMarkers {
 
                 if (!entity.isActiveInRaid()) continue
 
-                if (!isViewObscured(cam, entity)) continue
-
                 val pos = entity.getPosition(client.timer.getGameTimeDeltaPartialTick(false)).add(0.0, entity.eyeHeight.toDouble(), 0.0)
                 val dist = pos.distanceToSqr(cam)
-                if (dist !in (MIN_DISTANCE*MIN_DISTANCE)..(MAX_DISTANCE*MAX_DISTANCE)) continue
+
+                if (!isViewObscured(cam, entity) && dist < (MIN_FORCED_DISTANCE*MIN_FORCED_DISTANCE)) continue
+                if (dist !in (MIN_DISTANCE*MIN_DISTANCE)..(RAID_DISTANCE*RAID_DISTANCE).toDouble()) continue
                 add(Marker(pos, entity))
             }
-        }.sortedByDescending { it.zombie.distanceToSqr(cam) }
+        }.sortedByDescending { it.zombie.distanceToSqr(cam) * if (it.zombie.isBoss()) 0.01 else 1.0 }// bosses render on top
     }
 
     fun isViewObscured(camPos: Vec3, target: LivingEntity): Boolean {

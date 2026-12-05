@@ -5,16 +5,15 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory
 import net.neoforged.fml.ModLoadingContext
 import joshxviii.plantz.PazItems.DUCKY_TUBE
 import joshxviii.plantz.PazItems.DYE_BLASTER
-import joshxviii.plantz.PazItems.FOOTBALL_HELMET
 import joshxviii.plantz.PazItems.GARDENING_GLOVE
 import joshxviii.plantz.PazItems.PLANT_POT_HELMET
 import joshxviii.plantz.client.ModernAssets
 import joshxviii.plantz.compat.client.renderer.layers.EquipmentLayerRenderer
 import joshxviii.plantz.item.DuckTubeItem
 import joshxviii.plantz.item.DyeBlasterItem
-import joshxviii.plantz.item.FootballHelmetItem
 import joshxviii.plantz.item.GardeningGloveItem
 import joshxviii.plantz.item.PlantPotHelmetItem
+import joshxviii.plantz.renderer.clearTextureResolutionCache
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import joshxviii.plantz.client.GraveyardAmbience
@@ -57,9 +56,13 @@ object PazClient {
 		modBus.addListener { event: RegisterClientReloadListenersEvent ->
 			event.registerReloadListener(ResourceManagerReloadListener { EquipmentLayerRenderer.clearCaches() })
 			// Fabric ResourceLoader CLIENT_RESOURCES
-			event.registerReloadListener(ResourceManagerReloadListener { if (PazNetwork.ZombieRaidClientCache.isActive()) { RaidMusicManager.restart() } })
+			event.registerReloadListener(ResourceManagerReloadListener {
+				clearTextureResolutionCache()
+				if (PazNetwork.ZombieRaidClientCache.isActive()) { RaidMusicManager.restart() }
+			})
 		}
 		modBus.addListener { event: RegisterShadersEvent -> PazRenderPipelines.registerShaders(event) }
+		modBus.addListener { event: net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent -> joshxviii.plantz.renderer.PazDimensionEffects.register(event) }
 		modBus.addListener { event: ModelEvent.RegisterAdditional -> PazModels.registerAdditionalModels(event) }
 		modBus.addListener { event: ModelEvent.ModifyBakingResult -> PazModels.modifyBakingResult(event) }
 		modBus.addListener { event: RegisterItemDecorationsEvent -> registerSeedPacketCooldownOverlay(event) }
@@ -72,6 +75,8 @@ object PazClient {
 		val bus = NeoForge.EVENT_BUS
 		bus.addListener { _: ClientTickEvent.Pre -> PazClientNetwork.onClientTick() }
 		bus.addListener { _: ClientTickEvent.Post -> GraveyardAmbience.tick() }
+		// Fabric ClientTickEvents.END_CLIENT_TICK
+		bus.addListener { _: ClientTickEvent.Post -> RailGrindSoundManager.tick(Minecraft.getInstance()) }
 		bus.addListener { event: ViewportEvent.RenderFog -> GraveyardAmbience.onRenderFog(event) }
 
 		// Fabric ResourceLoader SERVER_DATA

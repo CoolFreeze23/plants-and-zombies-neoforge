@@ -2,6 +2,7 @@ package joshxviii.plantz.renderer.entity.zombie
 
 import com.mojang.blaze3d.vertex.PoseStack
 import joshxviii.plantz.PazConfig
+import joshxviii.plantz.PazEntities
 import joshxviii.plantz.ai.ZombieState
 import joshxviii.plantz.entity.zombie.*
 import joshxviii.plantz.model.zombies.PazZombieModel
@@ -23,22 +24,23 @@ import joshxviii.plantz.compat.client.CameraRenderState
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.util.Mth
 import joshxviii.plantz.compat.AnimationState
 import net.minecraft.world.phys.Vec3
 
 open class PazZombieRenderer(
     context: EntityRendererProvider.Context,
     val defaultModel: PazZombieModel<PazZombieRenderState> = PazZombieModel(null, context.bakeLayer(PazZombieModel.LAYER_LOCATION)),
-    val babyModel: PazZombieModel<PazZombieRenderState> = PazZombieModel(null, context.bakeLayer(CompatModelLayers.ZOMBIE_BABY)),
+    val babyModel: PazZombieModel<PazZombieRenderState>? = PazZombieModel(null, context.bakeLayer(CompatModelLayers.ZOMBIE_BABY)),
     armorSet: ArmorModelSet<ModelLayerLocation> = CompatModelLayers.ZOMBIE_ARMOR,
     babyArmorSet: ArmorModelSet<ModelLayerLocation> = CompatModelLayers.ZOMBIE_BABY_ARMOR
 ) : AbstractZombieRenderer<PazZombie, PazZombieRenderState, PazZombieModel<PazZombieRenderState>>(
     context,
     defaultModel,
-    babyModel,
+    babyModel?: defaultModel,
     ArmorModelSet.bake(armorSet, context.modelSet) { defaultModel.forArmor(it) },
-    ArmorModelSet.bake(babyArmorSet, context.modelSet) { babyModel.forArmor(it) },
-    ArmorModelSet.bake(CompatModelLayers.ZOMBIE_BABY_ARMOR_26_1, context.modelSet) { babyModel.forArmor(it) }
+    ArmorModelSet.bake(babyArmorSet, context.modelSet) { babyModel?.forArmor(it) ?: defaultModel.forArmor(it) },
+    ArmorModelSet.bake(CompatModelLayers.ZOMBIE_BABY_ARMOR_26_1, context.modelSet) { babyModel?.forArmor(it) ?: defaultModel.forArmor(it) }
 ) {
 
     init {
@@ -77,6 +79,7 @@ open class PazZombieRenderer(
         state.headOnly = false
         state.zombieState = entity.state
         state.isFlying = entity.isFlying
+        if (entity.type == PazEntities.IMP) state.isBaby = true
         state.emergeAnimationState.copyFrom(entity.emergeAnimation)
         state.retreatAnimationState.copyFrom(entity.retreatAnimation)
         state.floatAnimationState.copyFrom(entity.floatAnimation)
@@ -86,6 +89,7 @@ open class PazZombieRenderer(
         if (entity is GraveDigger) state.actionAnimationState.copyFrom(entity.digAnimation)
         if (entity is AllStar) state.actionAnimationState.copyFrom(entity.chargeAnimation)
         if (entity is ZombieYeti) state.actionAnimationState.copyFrom(entity.bashAnimation)
+        if (entity is ElectricSlide) state.actionAnimationState.copyFrom(entity.tornadoAnimation)
         if (entity is NewspaperZombie) state.isAngry = entity.isAngry()
         state.customName = entity.customName?.string ?: ""
         state.textureExtra = mutableListOf<String>().apply {
@@ -98,14 +102,46 @@ open class PazZombieRenderer(
                 is BrownCoat -> add(entity.variant.suffix)
                 is Imp -> {
                     add(entity.variant.suffix)
-                    if (entity.hasBarrel) add("barrel")
+                    if (entity.primed) add("primed")
                 }
+                is DiggerZombie -> add(entity.variant.suffix)
                 is AllStar -> add(entity.variant.suffix)
                 is RoboZombie -> add(entity.variant.suffix)
                 is SuperBrainz -> add(entity.variant.suffix)
+                is ElectricSlide -> add(entity.variant.suffix)
                 else -> {}
             }
         }
+        extractCapeState(entity, state, partialTicks)
+    }
+    private fun extractCapeState(entity: PazZombie, state: PazZombieRenderState, partialTicks: Float) {
+        val deltaX = Mth.lerp(partialTicks, entity.xCapeO, entity.xCape) -
+                Mth.lerp(partialTicks, entity.xo.toFloat(), entity.x.toFloat())
+        val deltaY = Mth.lerp(partialTicks, entity.yCapeO, entity.yCape) -
+                Mth.lerp(partialTicks, entity.yo.toFloat(), entity.y.toFloat())
+        val deltaZ = Mth.lerp(partialTicks, entity.zCapeO, entity.zCape) -
+                Mth.lerp(partialTicks, entity.zo.toFloat(), entity.z.toFloat())
+
+        val yBodyRot = Mth.rotLerp(partialTicks, entity.yBodyRotO, entity.yBodyRot)
+
+        val forwardX = Mth.sin(yBodyRot * Mth.DEG_TO_RAD)
+        val forwardZ = -Mth.cos(yBodyRot * Mth.DEG_TO_RAD)
+
+        var capeFlap = (deltaY * 20.0f)
+        capeFlap = Mth.clamp(capeFlap, -6f, 32f)
+
+        var capeLean = (deltaX * forwardX + deltaZ * forwardZ) * 200.0f
+        capeLean = Mth.clamp(capeLean, 0f, 150f)
+
+        var capeLean2 = (deltaX * forwardZ - deltaZ * forwardX) * 200.0f
+        capeLean2 = Mth.clamp(capeLean2, -20f, 20f)
+
+        val walkDistance = Mth.lerp(partialTicks, entity.moveDirO.horizontalDistance().toFloat(), entity.moveDir.horizontalDistance().toFloat())
+        capeFlap += Mth.sin(walkDistance * 2.0f) * 32f * 0.3f
+
+        state.capeFlap = capeFlap
+        state.capeLean = capeLean
+        state.capeLean2 = capeLean2
     }
 
     override fun getTextureLocation(state: PazZombieRenderState): ResourceLocation {
@@ -152,13 +188,17 @@ open class PazZombieRenderState : ZombieRenderState() {
     val floatAnimationState: AnimationState = AnimationState()
     val actionAnimationState: AnimationState = AnimationState()
 
+    var capeFlap: Float = 0f
+    var capeLean: Float = 0f
+    var capeLean2: Float = 0f
+
     fun getSuffixes(): MutableList<String> {
         val magicName = this.validMagicName(customName)
         val suffixes = mutableListOf<String>().apply {
             if (magicName!=null)      add(magicName)
             else {
-                textureExtra.forEach  { add(it) }
-                if (isBaby)           add("baby")
+                textureExtra.forEach    { add(it) }
+                if (isBaby && entityType != PazEntities.IMP)    add("baby")
             }
         }.filter { it.isNotEmpty() }.toMutableList()
         return suffixes

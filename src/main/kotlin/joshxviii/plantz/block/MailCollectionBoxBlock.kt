@@ -1,10 +1,10 @@
 package joshxviii.plantz.block
 
-import com.mojang.serialization.MapCodec
 import com.mojang.serialization.codecs.RecordCodecBuilder
+import com.mojang.serialization.MapCodec
 import joshxviii.plantz.PazBlocks
 import joshxviii.plantz.block.entity.MailCollectionBoxEntity
-import joshxviii.plantz.block.entity.MailboxManager
+import joshxviii.plantz.api.MailboxManager
 import joshxviii.plantz.inventory.MailCollectionBoxMenu
 import joshxviii.plantz.networking.MailboxListResponsePayload
 import net.neoforged.neoforge.network.PacketDistributor
@@ -36,19 +36,18 @@ import net.minecraft.world.phys.shapes.VoxelShape
 class MailCollectionBoxBlock(
     properties: Properties,
 ) : BaseEntityBlock(properties) {
+    override fun codec(): MapCodec<out MailCollectionBoxBlock> { return BLOCK_CODEC }
     // 1.21.1 BaseEntityBlock defaults to INVISIBLE; 26.1 renders the block model
     override fun getRenderShape(state: BlockState): RenderShape = RenderShape.MODEL
 
     companion object {
-        val CODEC: MapCodec<MailCollectionBoxBlock> = RecordCodecBuilder.mapCodec { it.group(propertiesCodec()).apply(it) { properties -> MailCollectionBoxBlock(properties) } }
-
+        val BLOCK_CODEC: MapCodec<MailCollectionBoxBlock> = RecordCodecBuilder.mapCodec { it.group(propertiesCodec()).apply(it) { properties -> MailCollectionBoxBlock(properties) } }
         val STATE: EnumProperty<CollectionBoxState> = EnumProperty.create("state", CollectionBoxState::class.java)
         val FACING: EnumProperty<Direction> = HorizontalDirectionalBlock.FACING
         val WATERLOGGED: BooleanProperty = BlockStateProperties.WATERLOGGED
 
         val SHAPE: VoxelShape = column(14.0, 14.0, 0.0, 16.0)
     }
-    override fun codec(): MapCodec<out MailCollectionBoxBlock> { return CODEC }
 
     init {
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(WATERLOGGED, false).setValue(STATE, CollectionBoxState.CLOSED))

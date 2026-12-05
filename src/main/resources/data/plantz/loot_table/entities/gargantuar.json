@@ -2,23 +2,24 @@
   "type": "minecraft:entity",
   "pools": [
     {
+      "rolls": 1,
       "bonus_rolls": 0,
       "entries": [
         {
           "type": "minecraft:item",
           "functions": [
             {
+              "function": "minecraft:set_count",
               "count": {
-                "min": 18,
-                "max": 25
-              },
-              "function": "minecraft:set_count"
+                "type": "minecraft:uniform",
+                "min": 3,
+                "max": 5
+              }
             }
           ],
-          "name": "plantz:brainz_alloy"
+          "name": "plantz:brain"
         }
-      ],
-      "rolls": 1
+      ]
     }
   ],
   "random_sequence": "minecraft:entities/gargantuar"

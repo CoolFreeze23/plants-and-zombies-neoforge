@@ -28,12 +28,12 @@ class SummonMinionsGoal(
     private val beginSummoning: () -> Unit,
     private val configureMinion: (PazZombie) -> Unit = {},
     private val canSummon: () -> Boolean = { true },
-    private val shouldAddToRaid: Boolean = true
+    private val shouldAddToRaidHealth: Boolean = true
 ) : Goal() {
     companion object {
         const val DEFAULT_AMOUNT = 3
-        const val MAX_TRACKED_MINIONS = 5
-        const val MAX_NEARBY_MINIONS = 8
+        const val MAX_TRACKED_MINIONS = 3
+        const val MAX_NEARBY_MINIONS = 7
         const val SUMMON_DISTANCE = 2
         const val SUMMON_DELAY_TIME = 255
     }
@@ -137,11 +137,11 @@ class SummonMinionsGoal(
         )
         minion.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.REINFORCEMENT,
             PazZombieGroupData(
-                isRaider = summoner.isActiveInRaid() && shouldAddToRaid,
+                isRaider = summoner.isActiveInRaid(),
+                isCountedTowardRaidHealth = summoner.isActiveInRaid() && shouldAddToRaidHealth,
                 ignoreFlag = true
             )
         )
-        minion.setPersistenceRequired()
         summoner.activeEffects.find { it.effect.`is`(PazEffects.HYPNOTIZE.unwrapKey().orElseThrow()) }
             ?.let(minion::addEffect)
         configureMinion(minion)

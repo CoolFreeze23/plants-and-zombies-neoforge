@@ -1,8 +1,7 @@
 package joshxviii.plantz.ai.goal
 
-import joshxviii.plantz.PazBlocks.PLANTZ_FLAG
+import joshxviii.plantz.PazBlocks.PLANTZ_FLAG_BLOCK
 import joshxviii.plantz.PazEffects
-import joshxviii.plantz.lookAtBlockPos
 import joshxviii.plantz.raid.ZombieRaid
 import joshxviii.plantz.raid.getZombieRaids
 import joshxviii.plantz.withinAttackRange
@@ -45,15 +44,15 @@ class PathfindToFlagGoal(
         }
 
         val target = targetFlagPos ?: return false
-        return mob.level().getBlockState(target).`is`(PLANTZ_FLAG) && target.distSqr(mob.blockPosition()) > minimumDistance * minimumDistance
+        return mob.level().getBlockState(target).`is`(PLANTZ_FLAG_BLOCK) && target.distSqr(mob.blockPosition()) > minimumDistance * minimumDistance
     }
 
     override fun canContinueToUse(): Boolean {
         mob.target?.let {
-            if (it.isAlive && mob.withinAttackRange(it)) return false
+            if (it.isAlive && mob.withinAttackRange(it, 4.0)) return false
         }
         val target = targetFlagPos ?: return false
-        if (!mob.level().getBlockState(target).`is`(PLANTZ_FLAG)) return false
+        if (!mob.level().getBlockState(target).`is`(PLANTZ_FLAG_BLOCK)) return false
         if (mob.isAggressive || mob.hasEffect(PazEffects.HYPNOTIZE)) return false
 
         return target.distSqr(mob.blockPosition()) > minimumDistance * minimumDistance
@@ -97,7 +96,6 @@ class PathfindToFlagGoal(
 
     override fun tick() {
         val flagPos = targetFlagPos ?: return
-        if (mob.tickCount % 3 == 0) mob.lookControl.lookAtBlockPos(flagPos)
 
         if (repathCooldown > 0) {
             repathCooldown--

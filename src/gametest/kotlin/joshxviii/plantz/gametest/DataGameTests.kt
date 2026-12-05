@@ -1,5 +1,6 @@
 package joshxviii.plantz.gametest
 
+import joshxviii.plantz.gametest.blocks.mockPlayer
 import java.nio.file.Files
 import joshxviii.plantz.api.SeedMutationResult
 import joshxviii.plantz.PazCompatSounds
@@ -39,7 +40,7 @@ import net.minecraft.world.item.enchantment.Enchantments
 import net.minecraft.world.level.biome.Biome
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
-import net.minecraft.world.level.levelgen.DebugLevelSource
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes
 import net.minecraft.world.level.dimension.LevelStem
 import net.minecraft.resources.RegistryOps
@@ -106,7 +107,7 @@ object DataGameTests {
         R("balloon/red_balloon", false, 9, 1, listOf("#plantz:balloons", "#plantz:balloons", "#plantz:balloons", "#plantz:balloons", "minecraft:red_dye", "#plantz:balloons", "#plantz:balloons", "#plantz:balloons", "#plantz:balloons"), "plantz:red_balloon", 8),
         R("balloon/white_balloon", false, 9, 1, listOf("#plantz:balloons", "#plantz:balloons", "#plantz:balloons", "#plantz:balloons", "minecraft:white_dye", "#plantz:balloons", "#plantz:balloons", "#plantz:balloons", "#plantz:balloons"), "plantz:white_balloon", 8),
         R("balloon/yellow_balloon", false, 9, 1, listOf("#plantz:balloons", "#plantz:balloons", "#plantz:balloons", "#plantz:balloons", "minecraft:yellow_dye", "#plantz:balloons", "#plantz:balloons", "#plantz:balloons", "#plantz:balloons"), "plantz:yellow_balloon", 8),
-        R("brainz_alloy", false, 9, 1, listOf("plantz:brainzium", "minecraft:copper_ingot", "minecraft:copper_ingot", "minecraft:copper_ingot", "minecraft:copper_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot"), "plantz:brainz_alloy", 16),
+        R("brainz_alloy", false, 4, 1, listOf("plantz:brain", "minecraft:gold_ingot", "minecraft:copper_ingot", "minecraft:iron_ingot"), "plantz:brainz_alloy", 1),
         R("brainz_alloy_block", true, 3, 3, listOf("plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:brainz_alloy"), "plantz:brainz_alloy_block", 1),
         R("brainz_alloy_by_block", false, 1, 1, listOf("plantz:brainz_alloy_block"), "plantz:brainz_alloy", 9),
         R("brainz_alloy_door", true, 3, 3, listOf("plantz:brainz_alloy", "plantz:brainz_alloy", "", "plantz:brainz_alloy", "plantz:brainz_alloy", "", "plantz:brainz_alloy", "plantz:brainz_alloy", ""), "plantz:brainz_alloy_door", 3),
@@ -114,7 +115,9 @@ object DataGameTests {
         R("brainz_alloy_slab", true, 3, 1, listOf("plantz:brainz_alloy_block", "plantz:brainz_alloy_block", "plantz:brainz_alloy_block"), "plantz:brainz_alloy_slab", 6),
         R("brainz_alloy_stairs", true, 3, 3, listOf("plantz:brainz_alloy_block", "", "", "plantz:brainz_alloy_block", "plantz:brainz_alloy_block", "", "plantz:brainz_alloy_block", "plantz:brainz_alloy_block", "plantz:brainz_alloy_block"), "plantz:brainz_alloy_stairs", 4),
         R("brainz_alloy_trapdoor", true, 2, 2, listOf("plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:brainz_alloy"), "plantz:brainz_alloy_trapdoor", 1),
+        R("brainz_flag", true, 3, 3, listOf("plantz:brain", "plantz:brain", "plantz:brain", "plantz:brain", "plantz:plantz_flag", "plantz:brain", "plantz:brain", "plantz:brain", "plantz:brain"), "plantz:brainz_flag", 1),
         R("coffin", true, 3, 2, listOf("#minecraft:wooden_trapdoors", "#minecraft:wooden_trapdoors", "#minecraft:wooden_trapdoors", "#minecraft:wooden_slabs", "#minecraft:wooden_slabs", "#minecraft:wooden_slabs"), "plantz:coffin", 1),
+        R("letter", true, 3, 2, listOf("minecraft:paper", "minecraft:paper", "minecraft:paper", "plantz:newspaper", "plantz:newspaper", "plantz:newspaper"), "plantz:letter", 1),
         R("mail_collection_box", true, 3, 3, listOf("plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:brainz_alloy", "plantz:newspaper", "plantz:brainz_alloy", "minecraft:redstone", "#plantz:mailboxes", "minecraft:redstone"), "plantz:mail_collection_box", 1),
         R("mailbox/black_mailbox", false, 2, 1, listOf("plantz:mailbox", "minecraft:black_dye"), "plantz:black_mailbox", 1),
         R("mailbox/blue_mailbox", false, 2, 1, listOf("plantz:black_mailbox", "minecraft:blue_dye"), "plantz:blue_mailbox", 1),
@@ -133,6 +136,7 @@ object DataGameTests {
         R("mailbox/red_mailbox", false, 2, 1, listOf("plantz:black_mailbox", "minecraft:red_dye"), "plantz:red_mailbox", 1),
         R("mailbox/white_mailbox", false, 2, 1, listOf("plantz:black_mailbox", "minecraft:white_dye"), "plantz:mailbox", 1),
         R("mailbox/yellow_mailbox", false, 2, 1, listOf("plantz:black_mailbox", "minecraft:yellow_dye"), "plantz:yellow_mailbox", 1),
+        R("newspaper", false, 1, 1, listOf("plantz:letter"), "plantz:newspaper", 3),
         R("plant_pot", true, 3, 3, listOf("", "plantz:sun", "", "minecraft:brick", "minecraft:dirt", "minecraft:brick", "", "minecraft:brick", ""), "plantz:plant_pot", 1),
         R("plant_pot_minecart", false, 2, 1, listOf("plantz:plant_pot", "minecraft:minecart"), "plantz:plant_pot_minecart", 1),
         R("plantz_flag", true, 3, 3, listOf("plantz:sun", "plantz:sun", "plantz:sun", "plantz:sun", "plantz:brainz_flag", "plantz:sun", "plantz:sun", "plantz:sun", "plantz:sun"), "plantz:plantz_flag", 1),
@@ -141,7 +145,6 @@ object DataGameTests {
         R("sun_battery", true, 3, 3, listOf("plantz:brainz_alloy", "minecraft:daylight_detector", "plantz:brainz_alloy", "minecraft:glass", "", "minecraft:glass", "plantz:brainz_alloy", "plantz:reinforced_brainz_alloy_block", "plantz:brainz_alloy"), "plantz:sun_battery", 1),
         R("sun_bottle", true, 3, 3, listOf("plantz:sun", "plantz:sun", "plantz:sun", "plantz:sun", "minecraft:glass_bottle", "plantz:sun", "plantz:sun", "plantz:sun", "plantz:sun"), "plantz:sun_bottle", 1),
         R("taco", false, 5, 1, listOf("#c:foods/bread", "minecraft:cooked_beef", "#c:foods/leafy_green", "#c:crops/tomato", "#c:crops/onion"), "plantz:taco", 1),
-        R("time_machine", true, 3, 3, listOf("plantz:brainz_alloy", "minecraft:amethyst_shard", "plantz:brainz_alloy", "minecraft:redstone", "plantz:brainzium", "minecraft:redstone", "plantz:reinforced_brainz_alloy_block", "plantz:reinforced_brainz_alloy_block", "plantz:reinforced_brainz_alloy_block"), "plantz:time_machine", 1),
         R("treaded_brainz_alloy_block", true, 2, 2, listOf("plantz:brainz_alloy", "plantz:brainz_alloy_block", "plantz:brainz_alloy_block", "plantz:brainz_alloy"), "plantz:treaded_brainz_alloy_block", 2),
         R("zen_plant_pot", true, 3, 3, listOf("", "", "", "", "plantz:plant_pot", "", "minecraft:bamboo", "minecraft:bamboo_slab", "minecraft:bamboo"), "plantz:zen_plant_pot", 1),
     )
@@ -215,12 +218,12 @@ object DataGameTests {
     fun gravestoneTreasureRollsUpstreamItems(helper: GameTestHelper) {
         val allowed = setOf(
             "minecraft:copper_ingot", "minecraft:emerald", "minecraft:gold_ingot", "minecraft:iron_ingot",
-            "minecraft:ominous_bottle", "minecraft:rotten_flesh", "plantz:brainz_alloy", "plantz:cone", "plantz:ducky_tube", "plantz:newspaper",
+            "minecraft:ominous_bottle", "minecraft:rotten_flesh", "plantz:brain", "plantz:cone", "plantz:ducky_tube", "plantz:newspaper",
         )
         val drops = roll(helper, "plantz:chests/gravestone_treasure", 400, chestParams(helper))
         val ids = drops.map(::itemId).toSet()
         helper.assertTrue(allowed.containsAll(ids), "unexpected treasure: ${ids - allowed}")
-        helper.assertTrue(ids.containsAll(listOf("minecraft:rotten_flesh", "minecraft:copper_ingot", "plantz:cone", "plantz:brainz_alloy", "minecraft:ominous_bottle")),
+        helper.assertTrue(ids.containsAll(listOf("minecraft:rotten_flesh", "minecraft:copper_ingot", "plantz:cone", "plantz:brain", "minecraft:ominous_bottle")),
             "treasure never rolled: ${allowed - ids}")
         val bottle = drops.first { it.`is`(Items.OMINOUS_BOTTLE) }
         helper.assertTrue(bottle.has(DataComponents.OMINOUS_BOTTLE_AMPLIFIER), "ominous bottle without an amplifier")
@@ -242,17 +245,20 @@ object DataGameTests {
     @JvmStatic
     @GameTest(template = PLATFORM)
     fun zombieEntityDrops(helper: GameTestHelper) {
-        for (type in listOf("gargantuar", "robo_zombie", "super_brainz", "engineer_zombie")) {
+        val expectedDrops = mapOf("gargantuar" to "plantz:brain", "robo_zombie" to "plantz:brainz_alloy", "super_brainz" to "plantz:brain", "engineer_zombie" to "plantz:brainz_alloy")
+        val killer = helper.mockPlayer(Vec3(3.5, 2.0, 3.5))
+        for ((type, drop) in expectedDrops) {
             @Suppress("UNCHECKED_CAST")
             val mob = helper.spawnWithNoFreeWill(BuiltInRegistries.ENTITY_TYPE.get(pazResource(type)) as EntityType<Mob>, 7, 1, 7)
             helper.assertTrue(mob.lootTable.location() == pazResource("entities/$type"), "$type uses ${mob.lootTable.location()}")
             val params = LootParams.Builder(helper.level)
                 .withParameter(LootContextParams.THIS_ENTITY, mob)
                 .withParameter(LootContextParams.ORIGIN, mob.position())
-                .withParameter(LootContextParams.DAMAGE_SOURCE, helper.level.damageSources().generic())
+                .withParameter(LootContextParams.DAMAGE_SOURCE, helper.level.damageSources().playerAttack(killer))
+                .withParameter(LootContextParams.ATTACKING_ENTITY, killer) // super brainz drops only when a player or plant kills it
                 .create(LootContextParamSets.ENTITY)
             val ids = roll(helper, "plantz:entities/$type", 60, params).map(::itemId).toSet()
-            helper.assertTrue(ids == setOf("plantz:brainz_alloy"), "$type drops $ids")
+            helper.assertTrue(ids == setOf(drop), "$type drops $ids")
             mob.discard()
         }
         helper.succeed()
@@ -308,28 +314,31 @@ object DataGameTests {
     private val ADVANCEMENTS = listOf(
         A("plantz:all_gnomes", "plantz:receive_hero_mail", listOf("blue_gnome", "golden_gnome", "green_gnome", "red_gnome", "yellow_gnome"), 5, listOf(), listOf(), 0),
         A("plantz:big_three", "plantz:cone_head", listOf("plantz:all_star", "plantz:disco_zombie", "plantz:zombie_yeti"), 3, listOf(), listOf(), 0),
-        A("plantz:bigger_three", "plantz:big_three", listOf("plantz:all_star", "plantz:disco_zombie", "plantz:zombie_yeti"), 3, listOf(), listOf(), 0),
-        A("plantz:biggest_three", "plantz:bigger_three", listOf("plantz:all_star", "plantz:disco_zombie", "plantz:zombie_yeti"), 3, listOf(), listOf(), 0),
+        A("plantz:bigger_three", "plantz:big_three", listOf("plantz:pirate_captain", "plantz:robo_zombie", "plantz:super_brainz"), 3, listOf(), listOf(), 0),
+        A("plantz:biggest_three", "plantz:bigger_three", listOf("plantz:baron_von_bats", "plantz:electric_slide", "plantz:gargantuar"), 3, listOf(), listOf(), 0),
         A("plantz:boss_slayer", "plantz:taco_time", listOf("boss_1", "boss_10", "boss_11", "boss_12", "boss_13", "boss_14", "boss_15", "boss_16", "boss_17", "boss_18", "boss_19", "boss_2", "boss_20", "boss_21", "boss_22", "boss_23", "boss_24", "boss_25", "boss_26", "boss_27", "boss_28", "boss_29", "boss_3", "boss_30", "boss_4", "boss_5", "boss_6", "boss_7", "boss_8", "boss_9"), 30, listOf(), listOf(), 0),
+        A("plantz:brainz_alloy", "plantz:root", listOf("craft_alloy"), 1, listOf(), listOf(), 0),
         A("plantz:cone_head", "plantz:root", listOf("wearing_cone"), 1, listOf(), listOf(), 0),
         A("plantz:craft_plant_flag", "plantz:root", listOf("craft_flag"), 1, listOf(), listOf(), 0),
         A("plantz:disco_hypno", "plantz:big_three", listOf("disco_hypno"), 1, listOf(), listOf(), 0),
         A("plantz:grave_buster_bust", "plantz:grow_plant_seeds", listOf("grave_buster_bust"), 1, listOf(), listOf(), 0),
         A("plantz:grow_plant_seeds", "plantz:relocation", listOf("grow_seeds"), 1, listOf(), listOf(), 0),
-        A("plantz:plant_all_plants", "plantz:grave_buster_bust", listOf("plantz:bonkchoy", "plantz:cabbagepult", "plantz:cactus", "plantz:cherrybomb", "plantz:chomper", "plantz:coffeebean", "plantz:doomshroom", "plantz:electric_peashooter", "plantz:explode_o_nut", "plantz:fire_peashooter", "plantz:fumeshroom", "plantz:grave_buster", "plantz:hypnoshroom", "plantz:ice_peashooter", "plantz:iceshroom", "plantz:kernelpult", "plantz:lightning_reed", "plantz:marigold", "plantz:melonpult", "plantz:peashooter", "plantz:potatomine", "plantz:puffshroom", "plantz:pumpkin", "plantz:repeater", "plantz:scaredyshroom", "plantz:seashroom", "plantz:sunflower", "plantz:sunshroom", "plantz:tanglekelp", "plantz:wallnut", "plantz:winter_melon"), 31, listOf(), listOf(), 0),
+        A("plantz:plant_all_plants", "plantz:grave_buster_bust", listOf("plantz:bonkchoy", "plantz:cabbagepult", "plantz:cactus", "plantz:cherrybomb", "plantz:chomper", "plantz:coffeebean", "plantz:doomshroom", "plantz:electric_peashooter", "plantz:explode_o_nut", "plantz:fire_peashooter", "plantz:fumeshroom", "plantz:grave_buster", "plantz:hypnoshroom", "plantz:ice_peashooter", "plantz:iceshroom", "plantz:kernelpult", "plantz:lightning_reed", "plantz:marigold", "plantz:melonpult", "plantz:peashooter", "plantz:potatomine", "plantz:puffshroom", "plantz:pumpkin", "plantz:repeater", "plantz:scaredyshroom", "plantz:seashroom", "plantz:squash", "plantz:sunflower", "plantz:sunshroom", "plantz:tanglekelp", "plantz:wallnut", "plantz:winter_melon"), 32, listOf(), listOf(), 0),
         A("plantz:plant_pot_minecart", "plantz:grow_plant_seeds", listOf("plant_pot_minecart"), 1, listOf(), listOf(), 0),
         A("plantz:read_newspaper", "plantz:root", listOf("read_newspaper"), 1, listOf(), listOf(), 0),
         A("plantz:receive_hero_mail", "plantz:send_mail", listOf("receive_hero_mail"), 1, listOf(), listOf(), 0),
         A("plantz:recipes/balloon", "minecraft:recipes/root", listOf("has_the_recipe", "has_wind_charge"), 1, listOf("plantz:balloon/balloon"), listOf(), 0),
         A("plantz:recipes/balloon_dyes", "plantz:recipes/balloon", listOf("has_balloon", "has_the_recipe"), 1, listOf("plantz:balloon/black_balloon", "plantz:balloon/blue_balloon", "plantz:balloon/brown_balloon", "plantz:balloon/cyan_balloon", "plantz:balloon/gray_balloon", "plantz:balloon/green_balloon", "plantz:balloon/light_blue_balloon", "plantz:balloon/light_gray_balloon", "plantz:balloon/lime_balloon", "plantz:balloon/magenta_balloon", "plantz:balloon/orange_balloon", "plantz:balloon/pink_balloon", "plantz:balloon/purple_balloon", "plantz:balloon/red_balloon", "plantz:balloon/white_balloon", "plantz:balloon/yellow_balloon"), listOf(), 0),
+        A("plantz:recipes/brain_crafting", "minecraft:recipes/root", listOf("has_brain", "has_the_recipe"), 1, listOf("plantz:brainz_alloy", "plantz:brainz_flag"), listOf(), 0),
         A("plantz:recipes/brainz_alloy", "minecraft:recipes/root", listOf("has_brainz_alloy_block", "has_the_recipe"), 1, listOf("plantz:brainz_alloy_by_block"), listOf(), 0),
         A("plantz:recipes/brainz_alloy_blocks", "minecraft:recipes/root", listOf("has_brainz_alloy", "has_the_recipe"), 1, listOf("plantz:brainz_alloy_block", "plantz:brainz_alloy_by_block", "plantz:brainz_alloy_door", "plantz:brainz_alloy_fence", "plantz:brainz_alloy_slab", "plantz:brainz_alloy_stairs", "plantz:brainz_alloy_trapdoor", "plantz:reinforced_brainz_alloy_block", "plantz:sun_battery", "plantz:treaded_brainz_alloy_block"), listOf(), 0),
-        A("plantz:recipes/brainzium_crafting", "minecraft:recipes/root", listOf("has_brainzium", "has_the_recipe"), 1, listOf("plantz:brainz_alloy", "plantz:time_machine"), listOf(), 0),
         A("plantz:recipes/coffin", "minecraft:recipes/root", listOf("has_the_recipe", "has_wooden_trapdoor"), 1, listOf("plantz:coffin"), listOf(), 0),
         A("plantz:recipes/door_shield", "minecraft:recipes/root", listOf("has_ingredients", "has_the_recipe"), 1, listOf("plantz:door_shield"), listOf(), 0),
+        A("plantz:recipes/letter", "minecraft:recipes/root", listOf("has_newspaper", "has_the_recipe"), 1, listOf("plantz:letter"), listOf(), 0),
         A("plantz:recipes/mail_collection_box", "minecraft:recipes/root", listOf("has_brainz_alloy", "has_mailbox", "has_the_recipe"), 1, listOf("plantz:mail_collection_box"), listOf(), 0),
         A("plantz:recipes/mailbox", "minecraft:recipes/root", listOf("has_newspaper", "has_the_recipe"), 1, listOf("plantz:mailbox/mailbox"), listOf(), 0),
         A("plantz:recipes/mailbox_dyes", "plantz:recipes/mailbox", listOf("has_mailbox", "has_the_recipe"), 1, listOf("plantz:mailbox/black_mailbox", "plantz:mailbox/blue_mailbox", "plantz:mailbox/brown_mailbox", "plantz:mailbox/cyan_mailbox", "plantz:mailbox/gray_mailbox", "plantz:mailbox/green_mailbox", "plantz:mailbox/light_blue_mailbox", "plantz:mailbox/light_gray_mailbox", "plantz:mailbox/lime_mailbox", "plantz:mailbox/magenta_mailbox", "plantz:mailbox/orange_mailbox", "plantz:mailbox/pink_mailbox", "plantz:mailbox/purple_mailbox", "plantz:mailbox/red_mailbox", "plantz:mailbox/white_mailbox", "plantz:mailbox/yellow_mailbox"), listOf(), 0),
+        A("plantz:recipes/newspaper", "minecraft:recipes/root", listOf("has_letter", "has_the_recipe"), 1, listOf("plantz:newspaper"), listOf(), 0),
         A("plantz:recipes/plant_pot", "minecraft:recipes/root", listOf("has_sun", "has_the_recipe"), 1, listOf("plantz:plant_pot"), listOf(), 0),
         A("plantz:recipes/plant_pot_minecart", "minecraft:recipes/root", listOf("has_plant_pot", "has_the_recipe"), 1, listOf("plantz:plant_pot_minecart"), listOf(), 0),
         A("plantz:recipes/plantz_flag", "minecraft:recipes/root", listOf("has_flag", "has_the_recipe"), 1, listOf("plantz:plantz_flag"), listOf(), 0),
@@ -340,7 +349,7 @@ object DataGameTests {
         A("plantz:relocation", "plantz:root", listOf("relocate"), 1, listOf(), listOf(), 0),
         A("plantz:root", "", listOf("has_sun"), 1, listOf(), listOf(), 0),
         A("plantz:send_mail", "plantz:read_newspaper", listOf("send_mail"), 1, listOf(), listOf(), 0),
-        A("plantz:solar_power", "plantz:plant_pot_minecart", listOf("has_sun_battery"), 1, listOf(), listOf(), 0),
+        A("plantz:solar_power", "plantz:brainz_alloy", listOf("has_sun_battery"), 1, listOf(), listOf(), 0),
         A("plantz:taco_time", "plantz:craft_plant_flag", listOf("boss_1", "boss_2"), 2, listOf(), listOf(), 0),
         A("plantz:time_machine", "plantz:solar_power", listOf("has_time_machine"), 1, listOf(), listOf(), 0),
         A("plantz:wallnut_bowling", "plantz:plant_pot_minecart", listOf("bowl"), 1, listOf(), listOf(), 0),
@@ -542,8 +551,8 @@ object DataGameTests {
         val pea = mutations.get(pazResource("peashooter"))!!.mutations
         helper.assertTrue(pea[0].weather.isPresent && pea[1].biomes.isPresent && pea[1].biomes.get().size() > 0 && pea[2].chance == 0.1f, "peashooter mutation rules")
 
-        val damageNames = listOf("electric_zap", "energy", "paint", "piercing_projectile", "plant", "plant_chomp", "plant_electric", "plant_explode", "plant_fire",
-            "plant_freeze", "plant_fume", "toxic", "zombie_eat", "zombie_electric", "zombie_energy", "zombie_explode", "zombie_smash", "zombie_trample")
+        val damageNames = listOf("electric_zap", "energy", "mowed", "paint", "piercing_projectile", "plant", "plant_chomp", "plant_electric", "plant_explode", "plant_fire",
+            "plant_freeze", "plant_fume", "toxic", "wallnut_bowling", "zombie_eat", "zombie_electric", "zombie_energy", "zombie_explode", "zombie_smash", "zombie_trample")
         val loadedDamage = access.registryOrThrow(Registries.DAMAGE_TYPE).keySet().filter { it.namespace == "plantz" }.map { it.path }.sorted()
         helper.assertTrue(loadedDamage == damageNames, "damage types: $loadedDamage")
 
@@ -551,12 +560,17 @@ object DataGameTests {
         helper.assertTrue(song != null && song.lengthInSeconds() == 117f && song.comparatorOutput() == 0 &&
             song.soundEvent().unwrapKey().get().location() == pazResource("music_disc.grassy_groove"), "grassy groove jukebox song")
 
-        // the GameTest server skips data pack dimensions, so decode the file the way the world loader would
-        val dimFile = helper.level.server.resourceManager.getResource(rl("plantz:dimension/time_space.json"))
-        helper.assertTrue(dimFile.isPresent, "data/plantz/dimension/time_space.json missing")
-        val json = dimFile.get().openAsReader().use { JsonParser.parseReader(it) }
-        val stem = LevelStem.CODEC.parse(RegistryOps.create(JsonOps.INSTANCE, access), json).getOrThrow()
-        helper.assertTrue(stem.generator() is DebugLevelSource && stem.type().`is`(BuiltinDimensionTypes.OVERWORLD), "time_space dimension")
+        // the GameTest server skips data pack dimensions, so decode the files the way the world loader would:
+        // Time Space (four era biomes) and Gnome Space, each a noise world with its own dimension type
+        for (dim in listOf("time_space", "gnome_space")) {
+            val dimFile = helper.level.server.resourceManager.getResource(rl("plantz:dimension/$dim.json"))
+            helper.assertTrue(dimFile.isPresent, "data/plantz/dimension/$dim.json missing")
+            val json = dimFile.get().openAsReader().use { JsonParser.parseReader(it) }
+            val stem = LevelStem.CODEC.parse(RegistryOps.create(JsonOps.INSTANCE, access), json).getOrThrow()
+            helper.assertTrue(stem.generator() is NoiseBasedChunkGenerator && stem.type().`is`(pazResource(dim)), "$dim dimension")
+        }
+        val eras = access.registryOrThrow(Registries.BIOME).keySet().filter { it.namespace == "plantz" }.map { it.path }.toSet()
+        helper.assertTrue(eras.containsAll(listOf("ancient_egypt", "jurassic_period", "dark_ages", "far_future", "gnome_space", "graveyard")), "biomes: $eras")
         helper.succeed()
     }
 

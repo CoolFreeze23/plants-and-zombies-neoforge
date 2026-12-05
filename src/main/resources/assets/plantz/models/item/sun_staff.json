@@ -1,0 +1,32 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "textures": {
+    "particle": "plantz:item/sun_staff"
+  },
+  "base": {
+    "parent": "plantz:item/sun_staff_in_hand"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "plantz:item/sun_staff_flat"
+    },
+    "ground": {
+      "parent": "plantz:item/sun_staff_flat"
+    },
+    "fixed": {
+      "parent": "plantz:item/sun_staff_flat"
+    },
+    "plantz:on_shelf": {
+      "parent": "plantz:item/sun_staff_flat"
+    }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "plantz:using": 1
+      },
+      "model": "plantz:item/sun_staff_beam"
+    }
+  ]
+}

@@ -127,7 +127,8 @@ class RoboZombie(type: EntityType<out RoboZombie>, level: Level) : PazZombie(typ
         val output = ValueOutput.of(tag, registryAccess())
         output.putBoolean("is_transformed", isTransformed)
         output.putInt("missile_cooldown", missileCooldown)
-        output.store("variant", RoboZombieVariant.CODEC, variant)    }
+        output.store("variant", RoboZombieVariant.CODEC, variant)
+    }
 
     override fun readAdditionalSaveData(tag: CompoundTag) {
         super.readAdditionalSaveData(tag)

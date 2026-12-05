@@ -16,6 +16,7 @@ import joshxviii.plantz.compat.client.renderer.blockentity.BlockEntityRenderer
 import joshxviii.plantz.compat.client.state.BlockEntityRenderState
 import joshxviii.plantz.compat.client.renderer.ModelFeatureRenderer
 import joshxviii.plantz.compat.client.CameraRenderState
+import joshxviii.plantz.renderer.FlagRenderer.Companion.PLANTZ_FLAG_MATERIAL
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.blockentity.BeaconRenderer
 import net.minecraft.client.renderer.texture.OverlayTexture
@@ -51,17 +52,17 @@ class FlagRenderer(
         breakProgress: ModelFeatureRenderer.CrumblingOverlay?
     ) {
         super.extractRenderState(blockEntity, state, partialTicks, cameraPosition, breakProgress)
-        val pos = blockEntity.blockPos
         val blockState = blockEntity.blockState
+        if (blockState.`is`(PazBlocks.PLANTZ_FLAG_BLOCK)) state.sprite = PLANTZ_FLAG_MATERIAL
+        else state.sprite = BRAINZ_FLAG_MATERIAL
+        val pos = blockEntity.blockPos
         val gameTime = blockEntity.getLevel()?.gameTime ?: 0L
         state.health = blockEntity.health
         state.maxHealth = blockEntity.maxHealth
         state.phase = (Math.floorMod((pos.x*7 + pos.y*9 + pos.z*13).toLong() + gameTime, 90L).toFloat() + partialTicks) / 90.0f
         state.angle = -RotationSegment.convertToDegrees(blockState.getValue(FlagBlock.ROTATION))
         state.beamAnimTime = Math.floorMod(gameTime, 40).toFloat() + partialTicks
-        state.beamDistance = cameraPosition.subtract(state.blockPos.center).horizontalDistance().toFloat()
-        if (blockState.`is`(PazBlocks.PLANTZ_FLAG)) state.sprite = PLANTZ_FLAG_MATERIAL
-        else state.sprite = BRAINZ_FLAG_MATERIAL
+        state.beamDistance = cameraPosition.subtract(Vec3.atCenterOf(state.blockPos)).horizontalDistance().toFloat()
     }
 
     override fun submit(
@@ -70,6 +71,7 @@ class FlagRenderer(
         submitNodeCollector: SubmitNodeCollector,
         camera: CameraRenderState
     ) {
+        poseStack.pushPose()
         if (PazConfig.SHOW_DEBUG_INFO) submitNodeCollector.submitNameTag(
             poseStack, Vec3(0.5,1.0,0.5), -20,
             Component.literal("${state.health} / ${state.maxHealth}").withColor(0xFFFFFFF),
@@ -78,10 +80,10 @@ class FlagRenderer(
 
         if (PazNetwork.ZombieRaidClientCache.isActive() && state.maxHealth > 100) renderBeam(state, poseStack, submitNodeCollector, camera)
 
-        val material = state.sprite?: return
-        val renderType = material.renderType { RenderType.entityCutout(it) }
         poseStack.translate(0.5f, 0.0f, 0.5f)
         poseStack.mulPose(Axis.YP.rotationDegrees(state.angle+90f))
+        val material = state.sprite
+        val renderType = material.renderType { RenderType.entitySolid(it) }
         submitNodeCollector.submitModel(
             flagModel,
             state,
@@ -92,7 +94,7 @@ class FlagRenderer(
             0,
             state.breakProgress
         )
-
+        poseStack.popPose()
     }
 
     fun renderBeam(
@@ -119,9 +121,7 @@ class FlagRenderer(
 
     }
 
-    override fun shouldRenderOffScreen(blockEntity: FlagBlockEntity): Boolean {
-        return PazNetwork.ZombieRaidClientCache.isActive()
-    }
+    override fun shouldRenderOffScreen(blockEntity: FlagBlockEntity): Boolean = true
 
     override fun getViewDistance(): Int {
         return Minecraft.getInstance().options.effectiveRenderDistance * 16
@@ -139,7 +139,7 @@ class FlagRenderState : BlockEntityRenderState() {
     var health: Float = 0f
     var maxHealth: Float = 0f
     var phase: Float = 0f
-    var sprite: Material? = null
+    var sprite: Material = PLANTZ_FLAG_MATERIAL
     var angle: Float = 0f
     var beamAnimTime: Float = 0f
     var beamDistance: Float = 0f

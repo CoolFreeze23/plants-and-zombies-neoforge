@@ -1,15 +1,18 @@
 package joshxviii.plantz.gui
 
+import joshxviii.plantz.PazComponents
+import joshxviii.plantz.gui.Fonts.withFont
 import joshxviii.plantz.inventory.TimeMachineMenu
 import joshxviii.plantz.pazResource
-import joshxviii.plantz.renderer.outlineText
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import joshxviii.plantz.compat.ARGB
+import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.Slot
 import org.lwjgl.glfw.GLFW
@@ -21,10 +24,11 @@ class TimeMachineScreen(
 ) : AbstractContainerScreen<TimeMachineMenu>(menu, inventory, title) {
 
     init {
-        imageWidth = 176
-        imageHeight = 180
-        inventoryLabelY = imageHeight - 94
+        imageWidth = 208
+        imageHeight = 183
     }
+
+    var activeTime: Int = 0
 
     companion object {
         val BACKGROUND: ResourceLocation = pazResource("textures/gui/time_machine/background.png")
@@ -35,12 +39,16 @@ class TimeMachineScreen(
         super.init()
         val xo = (width - imageWidth) / 2
         val yo = (height - imageHeight) / 2
+        this.leftPos = xo
+        this.topPos = yo
     }
 
     override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, a: Float) {
         super.render(graphics, mouseX, mouseY, a)
         renderTooltip(graphics, mouseX, mouseY)
     }
+
+    override fun renderLabels(graphics: GuiGraphics, xm: Int, ym: Int) {}
 
     override fun renderBg(graphics: GuiGraphics, a: Float, xm: Int, ym: Int) {
         val xo = leftPos
@@ -53,10 +61,66 @@ class TimeMachineScreen(
             graphics.pazBlit(SUN_BATTERY_SLOT, xo + batterySlot.x, yo + batterySlot.y, 0f, 0f, 16, 16, 16, 16)
         }
 
-        val wipText = Component.translatable("container.plantz.time_machine.wip").withStyle(ChatFormatting.BOLD)
-        val textWidth = font.width(wipText)
-        val textColor = 0xCC4444
-        graphics.outlineText(font, wipText, xo + (imageWidth / 2) - (textWidth / 2), yo + 64, color = textColor, outlineColor = ARGB.multiply(textColor, 0x333333))
+        val dimensionName = Component.translatable(minecraft!!.level?.dimensionTypeRegistration()?.registeredName ?: "").withStyle(ChatFormatting.GREEN)
+        val wipText = Component.translatable("container.plantz.time_machine.display", dimensionName).withStyle(ChatFormatting.RED).withFont(Fonts.DOT_DISPLAY)
+
+        if (hasPower()) drawScrollingText(
+            graphics,
+            wipText,
+            x = xo + 119,
+            y = yo + 20,
+            displayWidth = 68
+        )
+    }
+
+    fun hasPower(): Boolean {
+        val batterySlot: Slot = this.menu.batterySlot
+        return batterySlot.item.get(PazComponents.STORED_SUN)?.hasSun() ?: false
+    }
+
+    fun drawScrollingText(
+        graphics: GuiGraphics,
+        text: Component,
+        x: Int,
+        y: Int,
+        displayWidth: Int,
+        pixelsPerTick: Float = 0.75f,
+        gap: Int = 20,
+    ) {
+        val pixelInterval = 2
+        val textWidth = font.width(text)
+//FF4545
+        val textColor = ARGB.opaque(0xFFFFFF)
+        val outlineColor = 0
+
+        if (textWidth <= displayWidth) {
+            graphics.outlineText(font, text, x, y, textColor, outlineColor)
+            return
+        }
+
+        val loopWidth = textWidth + gap
+        val scroll = (((activeTime * pixelsPerTick * pixelInterval) % loopWidth) / pixelInterval).toInt() * pixelInterval
+
+        graphics.enableScissor(x, y - 1, x + displayWidth, y + font.lineHeight + 1)
+
+        val x1 = x - scroll
+        graphics.drawString(font, text, x1, y, textColor, false)
+        graphics.drawString(font, text, x1 + loopWidth, y, textColor, false)
+
+        graphics.disableScissor()
+    }
+
+    override fun containerTick() {
+        if (hasPower()) {
+            activeTime++
+            if (activeTime == 1) playPoweredSound()
+        }
+        else activeTime = 0
+    }
+
+    fun playPoweredSound() {
+        val sound = SoundEvents.COPPER_BULB_TURN_ON
+        minecraft!!.soundManager.play(SimpleSoundInstance.forUI(sound, 1.0f))
     }
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {

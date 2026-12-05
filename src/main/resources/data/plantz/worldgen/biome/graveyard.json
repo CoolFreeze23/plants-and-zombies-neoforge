@@ -18,7 +18,7 @@
       "options": {
         "type": "minecraft:warped_spore"
       },
-      "probability": 0.005
+      "probability": 0.004
     }
   },
   "features": [
@@ -81,14 +81,7 @@
   "has_precipitation": true,
   "spawn_costs": {},
   "spawners": {
-    "ambient": [
-      {
-        "type": "minecraft:bat",
-        "maxCount": 8,
-        "minCount": 8,
-        "weight": 10
-      }
-    ],
+    "ambient": [],
     "monster": [],
     "creature": []
   },

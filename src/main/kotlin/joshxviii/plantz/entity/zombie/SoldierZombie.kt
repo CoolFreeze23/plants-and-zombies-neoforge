@@ -7,11 +7,14 @@ import joshxviii.plantz.PazSounds
 import joshxviii.plantz.ai.goal.NavigateToTargetGoal
 import joshxviii.plantz.ai.goal.ProjectileAttackGoal
 import joshxviii.plantz.entity.projectile.PaintBall
+import net.minecraft.core.component.DataComponents
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.world.DifficultyInstance
 import net.minecraft.world.entity.*
 import net.minecraft.world.item.DyeColor
+import net.minecraft.world.item.component.ChargedProjectiles
+import net.minecraft.world.item.component.DyedItemColor
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.ServerLevelAccessor
 import joshxviii.plantz.compat.ValueInput
@@ -86,8 +89,10 @@ class SoldierZombie(type: EntityType<out SoldierZombie>, level: Level) : PazZomb
     ): SpawnGroupData? {
         val data = super.finalizeSpawn(level, difficulty, spawnReason, groupData)
 
-        setItemSlot(EquipmentSlot.MAINHAND, PazItems.DYE_BLASTER.defaultInstance)
         dyeColor = potentialDyes.random()
+        val blaster = PazItems.DYE_BLASTER.defaultInstance
+        blaster.set(DataComponents.DYED_COLOR, DyedItemColor(dyeColor.fireworkColor, true))
+        setItemSlot(EquipmentSlot.MAINHAND, blaster)
         setDropChance(EquipmentSlot.MAINHAND, 0.0f)
         if (spawnReason != MobSpawnType.CONVERSION) {
             setCanBreakDoors(true)

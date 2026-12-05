@@ -6,10 +6,11 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import joshxviii.plantz.compat.ARGB;
 import joshxviii.plantz.mixin.LivingEntityAccessor;
-import joshxviii.plantz.PazComponents;
 import joshxviii.plantz.renderer.VanillaBodyBlockerRenderLayer;
 import joshxviii.plantz.renderer.VanillaDuckyTubeRenderLayer;
 import joshxviii.plantz.renderer.VanillaDyeVatRenderLayer;
+import joshxviii.plantz.renderer.VanillaPlantHeadAttachmentRenderLayer;
+import joshxviii.plantz.renderer.VanillaRollerSkateRenderLayer;
 import joshxviii.plantz.renderer.VanillaSpecialEffectsLayer;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -18,7 +19,6 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -31,7 +31,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Upstream's LivingEntityRendererMixin for 1.21.1's own living renderer (players, vanilla mobs); the mod's renderers
  * run on the compat renderer and get it from LivingEntityRendererMixin. Adds the same layers, the hypno / chill /
- * frozen / butter tint, and the frozen pose. 26.1 froze the extracted render state; 1.21.1 has none, so the pose
+ * frozen / butter tint, and the frozen pose. The skating flags and the worn plant are read from the entity where they
+ * are used (HumanoidModelVanillaMixin, VanillaPlantHeadAttachmentRenderLayer). 26.1 froze the extracted render state; 1.21.1 has none, so the pose
  * values are swapped where render() hands them to setupRotations, the model and the layers.
  */
 @Mixin(LivingEntityRenderer.class)
@@ -47,6 +48,8 @@ public abstract class LivingEntityRendererVanillaMixin<T extends LivingEntity, M
         this.addLayer(new VanillaDuckyTubeRenderLayer<>(this));
         this.addLayer(new VanillaDyeVatRenderLayer<>(this));
         this.addLayer(new VanillaBodyBlockerRenderLayer<>(this));
+        this.addLayer(new VanillaRollerSkateRenderLayer<>(this));
+        this.addLayer(new VanillaPlantHeadAttachmentRenderLayer<>(this));
         this.addLayer(new VanillaSpecialEffectsLayer<>(this));
     }
 
@@ -103,11 +106,6 @@ public abstract class LivingEntityRendererVanillaMixin<T extends LivingEntity, M
             plantz$yRot = yRot;
             plantz$xRot = xRot;
             plantz$hasPreviousState = true;
-        }
-        // a worn coffin holds the head straight
-        if (entity instanceof LivingEntity living && living.getItemBySlot(EquipmentSlot.CHEST).has(PazComponents.WORN_BODY_BLOCKER)) {
-            yRot = 0.0F;
-            xRot = living.isCrouching() ? 25.0F : 0.0F;
         }
         original.call(model, entity, walkPos, walkSpeed, ageInTicks, yRot, xRot);
     }

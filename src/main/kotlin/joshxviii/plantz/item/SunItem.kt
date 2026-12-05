@@ -12,7 +12,7 @@ import net.minecraft.world.level.gameevent.GameEvent
 class SunItem(properties: Properties) : Item(properties) {
 
     // Fabric FuelValueEvents: builder.add(SUN, baseSmeltTime * 0.5)
-    override fun getBurnTime(itemStack: ItemStack, recipeType: RecipeType<*>?): Int = 100
+    override fun getBurnTime(itemStack: ItemStack, recipeType: RecipeType<*>?): Int = 50 // upstream: cookingFuel(COOKING_TIME_BAMBOO), a quarter smelt like bamboo
 
     // bone meal like behavior
     override fun useOn(context: UseOnContext): InteractionResult {

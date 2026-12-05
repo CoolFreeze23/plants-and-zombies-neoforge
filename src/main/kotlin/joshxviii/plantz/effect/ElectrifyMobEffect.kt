@@ -74,7 +74,7 @@ class ElectrifyMobEffect(
     }
 
     private fun zap(level: ServerLevel, target: LivingEntity, damage: Float, causeEntity: Entity? = null) {
-        val source = target.damageSources().source(PazDamageTypes.ZAP,causeEntity,null)
+        val source = target.damageSources().source(PazDamageTypes.ZAP,causeEntity,causeEntity)
         target.hurt(source, damage)
         level.sendParticles(
             PazServerParticles.ELECTRIFIED,

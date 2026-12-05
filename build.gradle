@@ -71,7 +71,7 @@ neoForge {
         clientMp {
             client()
             gameDirectory = project.file('run-client')
-            programArguments.addAll('--quickPlayMultiplayer', 'localhost:25565', '--username', 'Dev', '--width', '1280', '--height', '720')
+            programArguments.addAll('--quickPlayMultiplayer', (project.findProperty('mpServer') ?: 'localhost:25565').toString(), '--username', 'Dev', '--width', '1280', '--height', '720')
         }
         server {
             server()
@@ -102,6 +102,11 @@ dependencies {
 
     // Iris: only its API is used (shader-pack checks), and only when the mod is present at runtime
     compileOnly "maven.modrinth:iris:${iris_version}"
+    // Jade: optional tooltip plugin (compat/jade), found by Jade through @WailaPlugin; dev runs add it with -PwithJade
+    compileOnly "maven.modrinth:jade:${jade_version}"
+    if (project.hasProperty('withJade')) {
+        runtimeOnly "maven.modrinth:jade:${jade_version}"
+    }
 
     // Optional mods for dev runs: ./gradlew runClient -PwithIris  /  -PwithVanillaBackport  /  -PwithCopperAgeBackport  /  -PwithSpears
     if (project.hasProperty('withIris')) {

@@ -9,6 +9,8 @@ import joshxviii.plantz.networking.MailboxListResponsePayload
 import joshxviii.plantz.networking.SeedPacketCooldownPayload
 import joshxviii.plantz.networking.OpenOptionsScreenPayload
 import joshxviii.plantz.networking.SendMailResponsePayload
+import joshxviii.plantz.entity.blueprint_machines.LawnMower
+import joshxviii.plantz.networking.ReleaseLawnMowerPayload
 import joshxviii.plantz.networking.ServerConfigResponsePayload
 import joshxviii.plantz.networking.UiSoundPayload
 import joshxviii.plantz.networking.ZombieRaidResponsePayload
@@ -17,6 +19,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.sounds.SoundSource
 import net.minecraft.util.RandomSource
+import net.neoforged.neoforge.network.PacketDistributor
 import net.neoforged.neoforge.network.handling.IPayloadContext
 
 object PazClientNetwork {
@@ -25,6 +28,12 @@ object PazClientNetwork {
     fun onClientTick() {
         if (!initialized) {
             ZombieRaidClientCache.clear()
+            LawnMower.clientGrabHook = { mower ->
+                val mc = Minecraft.getInstance()
+                if (mower.grabberId == mc.player?.id && !mc.options.keyUse.isDown) {
+                    PacketDistributor.sendToServer(ReleaseLawnMowerPayload(mower.id))
+                }
+            }
             initialized = true
         }
         RaidMusicManager.tick()

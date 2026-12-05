@@ -24,16 +24,16 @@ import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
 
 class FlagBlock(properties: Properties) : BaseEntityBlock(properties) {
+    override fun codec(): MapCodec<out FlagBlock> = CODEC
     // 1.21.1 BaseEntityBlock defaults to INVISIBLE; 26.1 renders the block model
     override fun getRenderShape(state: BlockState): RenderShape = RenderShape.MODEL
 
     companion object {
+        val CODEC: MapCodec<FlagBlock> = simpleCodec(::FlagBlock)
         val SHAPE: VoxelShape = column(8.0, 0.0, 16.0)
         //val FACING: EnumProperty<Direction> = HorizontalDirectionalBlock.FACING
         val ROTATION: IntegerProperty = BlockStateProperties.ROTATION_16
-        val CODEC: MapCodec<FlagBlock> = simpleCodec(::FlagBlock)
     }
-    override fun codec(): MapCodec<out FlagBlock> = CODEC
 
     override fun getShape(state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext): VoxelShape {
         return SHAPE

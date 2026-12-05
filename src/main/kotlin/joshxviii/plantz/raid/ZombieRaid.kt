@@ -43,7 +43,6 @@ import net.neoforged.neoforge.network.PacketDistributor
 import net.minecraft.world.entity.MobSpawnType
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.LivingEntity
-import net.minecraft.world.entity.SpawnGroupData
 import net.minecraft.world.entity.monster.Zombie
 import net.minecraft.world.entity.projectile.FireworkRocketEntity
 import net.minecraft.world.entity.projectile.Projectile
@@ -142,8 +141,8 @@ class ZombieRaid(
         const val BOSS_WAVE_DURATION: Int = 4500 // 3.75 minutes
         const val FINAL_WAVE_DURATION: Int = WAVE_DURATION * 2 // 5 minutes
         const val PANIC_START_TIME: Int = 600
-        const val MIN_PANIC_DISTANCE: Int = 8
-        const val MAX_PANIC_DISTANCE: Int = 28
+        const val MIN_PANIC_DISTANCE: Int = 6
+        const val MAX_PANIC_DISTANCE: Int = 12
 
         const val FLAG_MAX_HEALTH: Int = 500
 
@@ -237,8 +236,6 @@ class ZombieRaid(
             if (raidCooldownTicks <= 0) {
                 status = ZombieRaidStatus.ONGOING
                 raidCooldownTicks = PRE_RAID_TICKS
-                totalZombieHealth = 0f
-                totalBossHealth = 0f
             }
             else {
                 status = ZombieRaidStatus.NEXT_WAVE
@@ -262,18 +259,18 @@ class ZombieRaid(
                 PazCriteria.WIN_HARDEST_RAID.trigger(player, numWaves>=MAXIMUM_WAVE_COUNT && starterHasSeenCredits)
                 GardenHeroRewards.setPlayerRewards(player, waves)
                 player.sendSystemMessage(ZOMBIE_RAID_VICTORY)
-                showTitleMessage(ZOMBIE_RAID_VICTORY_TITLE, sound = PazSounds.RAID_VICTORY, soundSource = SoundSource.MUSIC)
+                showTitleMessage(ZOMBIE_RAID_VICTORY_TITLE, sound = PazSounds.RAID_VICTORY, soundSource = PazConfig.raidMusicChannel())
             }
             vanishAllZombies(level)
             return
         }
         // lose condition (flag destroyed)
-        else if (!level.getBlockState(center).`is`(PazBlocks.PLANTZ_FLAG)) {
+        else if (!level.getBlockState(center).`is`(PazBlocks.PLANTZ_FLAG_BLOCK)) {
             status = ZombieRaidStatus.LOSS
             postRaidTicks = POST_RAID_TICKS
             zombieRaidEvent.players.forEach { player ->
                 player.sendSystemMessage(ZOMBIE_RAID_DEFEAT)
-                showTitleMessage(ZOMBIE_RAID_DEFEAT_TITLE, sound = PazSounds.RAID_DEFEAT, soundSource = SoundSource.MUSIC)
+                showTitleMessage(ZOMBIE_RAID_DEFEAT_TITLE, sound = PazSounds.RAID_DEFEAT, soundSource = PazConfig.raidMusicChannel())
             }
             vanishAllZombies(level)
             return
@@ -385,6 +382,10 @@ class ZombieRaid(
     }
 
     fun spawnNextWave(level: ServerLevel, forceWaveType: WaveType? = null, forceBossType: BossType? = null) {
+        if (getAliveRaiders() == 0) {
+            totalZombieHealth = 0f
+            totalBossHealth = 0f
+        }
         val pos = findRandomSpawnPos(level, 20) ?: return
         val creditsUnlocked = hasRaidStarterSeenCredits(level)
         val waveType = forceWaveType ?: WaveType.pickWaveType(this, creditsUnlocked)
@@ -402,9 +403,7 @@ class ZombieRaid(
         //next boss chance
         bossChance = calculateBossChance()
         if (isFinalWave()) showTitleMessage(Component.translatable("event.plantz.zombie_raid.final_wave").apply { withStyle(ChatFormatting.RED) }, Component.empty())
-        zombieRaidEvent.players.forEach { player ->
-            PazCriteria.RAID_WAVE_TRIGGER.trigger(player, currentWaveNumber())
-        }
+        zombieRaidEvent.players.forEach { player -> PazCriteria.RAID_WAVE_TRIGGER.trigger(player, currentWaveNumber()) }
     }
 
     /**
@@ -445,8 +444,7 @@ class ZombieRaid(
         val bossEntities = bossType.bossEntityEntries(this, waveType)
         for ((type, configure) in bossEntities) {
             val zombie = type.create(level) ?: break
-            setBoss(zombie)
-            if (joinRaid(level, zombie, true, exists = false, pos = pos, configure = configure))
+            if (joinRaid(level, zombie, true, joinAsBoss = true, exists = false, pos = pos, configure = configure))
             if (bossName == null) bossName = zombie.name
         }
         announceBoss((bossName ?: Component.empty()))
@@ -464,6 +462,7 @@ class ZombieRaid(
         level: ServerLevel,
         zombie: Zombie,
         addMaxHealth: Boolean = true,
+        joinAsBoss: Boolean = false,
         waveNumber: Int = currentWaveNumber(),
         exists: Boolean = true,
         pos: BlockPos? = null,
@@ -478,18 +477,19 @@ class ZombieRaid(
                     level,
                     level.getCurrentDifficultyAt(pos),
                     MobSpawnType.EVENT,
-                    null as SpawnGroupData?
+                    PazZombieGroupData(true, joinAsBoss, addMaxHealth)
                 )
                 zombie.setOnGround(true)
                 zombie.setPersistenceRequired()
                 configure(zombie)
                 level.addFreshEntityWithPassengers(zombie)
             }
+            (zombie as? ZombieRaider)?.`plantz$setIsBoss`(joinAsBoss)
             if (addMaxHealth) {
                 val countHealth = (zombie as? ZombieRaider)?.`plantz$getAddsHealthToRaid`() ?: true
                 if (countHealth) {
                     totalZombieHealth += zombie.maxHealth
-                    if (zombie.isBoss()) totalBossHealth += zombie.maxHealth
+                    if (joinAsBoss) totalBossHealth += zombie.maxHealth
                 }
             }
         }
@@ -575,12 +575,8 @@ class ZombieRaid(
 
     fun setLeader(zombie: Zombie) {
         (zombie as? ZombieRaider)?.`plantz$setIsLeader`(true)
-        zombie.setItemSlot(EquipmentSlot.OFFHAND, PazBlocks.BRAINZ_FLAG.asItem().defaultInstance)
+        zombie.setItemSlot(EquipmentSlot.OFFHAND, PazBlocks.BRAINZ_FLAG_BLOCK.asItem().defaultInstance)
         zombie.setDropChance(EquipmentSlot.OFFHAND, 0.0f)
-    }
-
-    fun setBoss(zombie: Zombie) {
-        (zombie as? ZombieRaider)?.`plantz$setIsBoss`(true)
     }
 
     fun isStopped(): Boolean = status == ZombieRaidStatus.STOPPED
@@ -648,7 +644,7 @@ class ZombieRaid(
         val subtitle: Component = wave.popupMessage().copy().apply { withStyle(subColor, ChatFormatting.BOLD) }
         showTitleMessage(Component.empty(), subtitle)
         zombieRaidEvent.players.forEach {
-            it.sendSystemMessage(Component.translatable("event.plantz.zombie_raid.special_wave", subtitle).withColor(0x872727))
+            it.sendSystemMessage(Component.translatable("event.plantz.zombie_raid.announce_wave", subtitle).withColor(0x872727))
         }
     }
 
@@ -665,7 +661,7 @@ class ZombieRaid(
     private fun showTitleMessage(title: Component, subtitle: Component = Component.empty(), sound: Holder.Reference<SoundEvent> = PazSounds.SPECIAL_WAVE, soundSource: SoundSource? = null) {
         zombieRaidEvent.players.forEach {
             if (soundSource == null && it.connection.hasChannel(UiSoundPayload.ID)) PacketDistributor.sendToPlayer(it, UiSoundPayload(sound, 1.0f, 1.0f, random.nextLong()))
-            else it.connection.send(ClientboundSoundPacket(sound, soundSource ?: SoundSource.MASTER, it.x, it.y, it.z, 1.0f, 1.0f, random.nextLong()))
+            else it.connection.send(ClientboundSoundPacket(sound, soundSource ?: SoundSource.MASTER, it.x, it.y, it.z, 100.0f, 1.0f, random.nextLong()))
             it.connection.send(ClientboundSetTitleTextPacket(title))
             it.connection.send(ClientboundSetSubtitleTextPacket(subtitle))
         }

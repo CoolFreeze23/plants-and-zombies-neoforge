@@ -10,27 +10,27 @@ import joshxviii.plantz.compat.ValueOutput;
 import joshxviii.plantz.effect.PaintedMobEffect;
 import joshxviii.plantz.effect.PazMobEffectHooks;
 import joshxviii.plantz.entity.plant.Plant;
+import joshxviii.plantz.entity.plant.Pumpkin;
+import joshxviii.plantz.entity.zombie.PazZombie;
+import joshxviii.plantz.item.DuckTubeItem;
 import joshxviii.plantz.raid.CompletedWave;
 import joshxviii.plantz.raid.GardenHeroRewards;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForgeMod;
@@ -48,10 +48,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.*;
 
 import static joshxviii.plantz.PazDataSerializers.DATA_PAINT_COLORS;
-import static joshxviii.plantz.PazItems.DUCKY_TUBE_DAMAGE_INTERVAL;
 
 @Mixin(LivingEntity.class)
-abstract public class LivingEntityMixin implements PlantHeadAttachment, GardenHeroRewards {
+abstract public class LivingEntityMixin implements PlantHeadAttachment, GardenHeroRewards, joshxviii.plantz.item.RailGrindHolder {
+
+    @Unique
+    private joshxviii.plantz.item.RailGrindState plantz$grindState = null;
+
+    @Override
+    public joshxviii.plantz.item.RailGrindState plantz$getGrindState() { return plantz$grindState; }
+
+    @Override
+    public void plantz$setGrindState(joshxviii.plantz.item.RailGrindState value) { plantz$grindState = value; }
+
+    @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
+    private void plantz$railGrind(Vec3 input, CallbackInfo ci) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (self.isControlledByLocalInstance() && joshxviii.plantz.item.RailGrinding.tick(self)) ci.cancel();
+    }
+
 
     @Unique
     private static final EntityDataAccessor<Boolean> DATA_HYPNO_ID = SynchedEntityData.defineId(LivingEntity.class, EntityDataSerializers.BOOLEAN);
@@ -67,46 +82,49 @@ abstract public class LivingEntityMixin implements PlantHeadAttachment, GardenHe
     @Unique
     private static final EntityDataAccessor<Map<Integer, Integer>> DATA_PAINTED_COLORS = SynchedEntityData.defineId(LivingEntity.class, DATA_PAINT_COLORS);
 
+    @Unique
+    private static final EntityDataAccessor<Integer> DATA_HEAD_PLANT_ID = SynchedEntityData.defineId(LivingEntity.class, EntityDataSerializers.INT);
+
     @Shadow
     public abstract boolean hasEffect(Holder<MobEffect> effect);
 
     @Shadow
-    public int swingTime;
-
-    @Shadow
     public abstract @Nullable MobEffectInstance getEffect(Holder<MobEffect> effect);
 
+    /** Transient, non-authoritative pointer to the worn plant; see {@link PlantHeadAttachment}. */
     @Unique
-    private CompoundTag plantData = new CompoundTag();
+    private @Nullable Plant plantz$wornPlant = null;
+    /** Serialized worn plant waiting to be spawned (after loading, dimension change, ...). */
+    @Unique
+    private CompoundTag plantz$pendingPlant = new CompoundTag();
 
     @Unique
     private List<CompletedWave> completedRaidWaveList = List.of();
-    @Unique
-    private @Nullable Plant plantEntity = null;
 
     @Override
-    public @Nullable Plant plantz$getPlant() {
-        return plantEntity;
+    public @Nullable Plant plantz$getPlantPointer() {
+        return plantz$wornPlant;
     }
 
     @Override
-    public void plantz$setPlant(@Nullable Plant value) {
-        plantEntity = value;
+    public void plantz$setPlantPointer(@Nullable Plant value) {
+        plantz$wornPlant = value;
+        ((Entity) (Object) this).getEntityData().set(DATA_HEAD_PLANT_ID, value == null ? -1 : value.getId());
     }
 
     @Override
-    public @NotNull CompoundTag plantz$getPlantData() {
-        return plantData;
+    public int plantz$getPlantId() {
+        return ((Entity) (Object) this).getEntityData().get(DATA_HEAD_PLANT_ID);
     }
 
     @Override
-    public void plantz$setPlantData(@NotNull CompoundTag value) {
-        plantData = value;
+    public @NotNull CompoundTag plantz$getPendingPlant() {
+        return plantz$pendingPlant;
     }
 
     @Override
-    public boolean plantz$hasPlantOnHead() {
-        return plantEntity != null &&  plantEntity.isAlive() && !plantEntity.isRemoved();
+    public void plantz$setPendingPlant(@NotNull CompoundTag value) {
+        plantz$pendingPlant = value;
     }
 
     @Override
@@ -146,6 +164,11 @@ abstract public class LivingEntityMixin implements PlantHeadAttachment, GardenHe
     @Unique
     private float prevWaterMalus = 0f;
 
+    @Inject(method = "dropAllDeathLoot", at = @At("TAIL"))
+    private void plantz$dropBrainFromZombie(ServerLevel level, DamageSource source, CallbackInfo ci) {
+        PazZombie.Companion.brainDropChance((LivingEntity) (Object) this, level, source);
+    }
+
     @Inject(method = "onEquipItem", at = @At("TAIL"))
     private void plantz$checkFloatTag(EquipmentSlot slot, ItemStack oldStack, ItemStack stack, CallbackInfo ci) {
         if ((LivingEntity) (Object) this instanceof PathfinderMob mob) {
@@ -161,35 +184,19 @@ abstract public class LivingEntityMixin implements PlantHeadAttachment, GardenHe
         }
     }
 
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void plantz$tickWornPlant(CallbackInfo ci) {
+        PlantHeadAttachment.tickWearer((LivingEntity) (Object) this);
+    }
+
     @Inject(method = "aiStep", at = @At("HEAD"))
     private void plantz$applyDuckyTubeBuoyancy(CallbackInfo ci) {
-        LivingEntity entity = (LivingEntity) (Object) this;
-
-        //Duck tube floating
-        var item = entity.getItemBySlot(EquipmentSlot.LEGS);
-        if (!item.is(PazItems.DUCKY_TUBE) && !entity.getType().is(PazTags.EntityTypes.PLANTABLE_ON_WATER)) return;
-        if (entity instanceof Player player && player.getAbilities().flying) return;
-        var fluidType = entity.level().getBlockState(BlockPos.containing(entity.position().add(0.0, entity.getBbHeight() * 0.5, 0.0))).getFluidState().getType();
-        if (fluidType == Fluids.EMPTY ) return;
-
-        //base
-        double upwardForce = fluidType == Fluids.LAVA ? 0.1 : 0.015;
-        // submerged
-        if (entity.isEyeInFluidType(NeoForgeMod.WATER_TYPE.value())) upwardForce = 0.135;
-        if (entity.isEyeInFluidType(NeoForgeMod.LAVA_TYPE.value())) upwardForce = 0.15;
-        // sneaking
-        if (entity.isShiftKeyDown()) upwardForce *= fluidType == Fluids.LAVA? 0.0 : 0.2;
-
-        entity.addDeltaMovement(new Vec3(0.0, upwardForce, 0.0));
-
-        entity.fallDistance = 0.0F;
-
-        if (!entity.level().isClientSide() && entity.tickCount % DUCKY_TUBE_DAMAGE_INTERVAL==0 && entity.getRandom().nextFloat() > 0.5f)
-            item.hurtAndBreak(1, entity, EquipmentSlot.LEGS);
+        DuckTubeItem.Companion.floatOnWater((LivingEntity) (Object) this);
     }
 
     @Inject(method = "defineSynchedData", at = @At(value = "TAIL"))
     public void defineData(SynchedEntityData.Builder entityData, CallbackInfo ci) {
+        entityData.define(DATA_HEAD_PLANT_ID, -1);
         entityData.define(DATA_HYPNO_ID, false);
         entityData.define(DATA_CHILL_ID, false);
         entityData.define(DATA_FROZEN_ID, false);
@@ -205,9 +212,8 @@ abstract public class LivingEntityMixin implements PlantHeadAttachment, GardenHe
         output.putBoolean("plantz:IsFrozen", self.getEntityData().get(DATA_FROZEN_ID));
         output.putBoolean("plantz:IsButtered", self.getEntityData().get(DATA_BUTTER_ID));
         output.store("plantz:PaintedColor", PAINTED_COLORS_CODEC, self.getEntityData().get(DATA_PAINTED_COLORS));
-        if (!this.plantz$getPlantData().isEmpty()) {
-            output.store("plantz:AttachedPlant", CompoundTag.CODEC, this.plantz$getPlantData());
-        }
+        CompoundTag wornPlant = PlantHeadAttachment.dataToSave(self);
+        if (wornPlant != null) output.store("plantz:AttachedPlant", CompoundTag.CODEC, wornPlant);
         if (self instanceof ServerPlayer) output.store("plantz:CompletedWaveList", Codec.list(CompletedWave.Companion.getCODEC()), this.plantz$getWaveList());
     }
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
@@ -219,9 +225,10 @@ abstract public class LivingEntityMixin implements PlantHeadAttachment, GardenHe
         self.getEntityData().set(DATA_FROZEN_ID, input.getBooleanOr("plantz:IsFrozen", false));
         self.getEntityData().set(DATA_BUTTER_ID, input.getBooleanOr("plantz:IsButtered", false));
         self.getEntityData().set(DATA_PAINTED_COLORS, input.read("plantz:PaintedColor", PAINTED_COLORS_CODEC).orElseGet(HashMap::new));
-        plantz$setPlantData(input.read("plantz:AttachedPlant", CompoundTag.CODEC).orElseGet(CompoundTag::new));
+        // spawned on the next server tick by PlantHeadAttachment.tickWearer
+        plantz$setPendingPlant(input.read("plantz:AttachedPlant", CompoundTag.CODEC).orElseGet(CompoundTag::new));
         if (self instanceof ServerPlayer) {
-            plantz$setWaveList(input.read("plantz:CompletedWaveList", Codec.list(CompletedWave.Companion.getSAVE_CODEC())).orElseGet(List::of));
+            plantz$setWaveList(input.read("plantz:CompletedWaveList", Codec.list(CompletedWave.Companion.getSAVE_CODEC())).map(java.util.ArrayList::new).orElseGet(java.util.ArrayList::new));
         }
         // Fix (upstream too): the flags above mirror active effects, which LivingEntity has just loaded, so derive them
         // from the effects. The old int-keyed map codec could never be written to NBT, so paint was lost on reload.
@@ -312,6 +319,18 @@ abstract public class LivingEntityMixin implements PlantHeadAttachment, GardenHe
 
     // 26.1 hurtServer -> 1.21.1 hurt (server side only, like hurtServer)
     @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
+    public void plantz$pumpkinTanksWearerDamage(DamageSource source, float damage, CallbackInfoReturnable<Boolean> cir) {
+        var self = (LivingEntity) (Object) this;
+        if (self.level().isClientSide()) return;
+        if (source.is(PazTags.DamageTypes.BYPASSES_PUMPKIN_ARMOR)) return;
+        if (!(PlantHeadAttachment.wornPlant(self) instanceof Pumpkin pumpkin)) return;
+        self.playSound(SoundEvents.WOOD_HIT, 0.5f, 1.0f);
+        cir.setReturnValue(pumpkin.hurt(source, damage));
+        cir.cancel();
+    }
+
+    // 26.1 hurtServer -> 1.21.1 hurt (server side only, like hurtServer)
+    @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
     public void ownerIgnorePlantAttacks(DamageSource source, float damage, CallbackInfoReturnable<Boolean> cir) {
         var self = (LivingEntity) (Object) this;
         if (self.level().isClientSide()) return;
@@ -340,6 +359,26 @@ abstract public class LivingEntityMixin implements PlantHeadAttachment, GardenHe
     @Inject(method = "blockedByShield", at = @At("HEAD"), cancellable = true)
     private void plantz$preventKnockbackWhileBlocking(LivingEntity defender, CallbackInfo ci) {
         ci.cancel();
+    }
+
+    /** 26.3's minecraft:friction_modifier, which roller skates lower so the wearer glides unless sneaking. */
+    @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "travel", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/level/block/state/BlockState;getFriction(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;)F"))
+    private float plantz$skateFriction(float friction) {
+        return joshxviii.plantz.item.RollerSkatesItem.Companion.applyFrictionModifier((LivingEntity) (Object) this, friction);
+    }
+
+    /** 26.1 ticks every mob's equipment (EntityEquipment.tick); 1.21.1 only ticks player inventories, so the mod's own worn items tick here for mobs. */
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void plantz$tickModEquipment(CallbackInfo ci) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (self instanceof net.minecraft.world.entity.player.Player) return;
+        for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.values()) {
+            net.minecraft.world.item.ItemStack stack = self.getItemBySlot(slot);
+            if (!stack.isEmpty() && joshxviii.plantz.PazMain.MODID.equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace())) {
+                stack.inventoryTick(self.level(), self, -1, slot == net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+            }
+        }
     }
 
 }

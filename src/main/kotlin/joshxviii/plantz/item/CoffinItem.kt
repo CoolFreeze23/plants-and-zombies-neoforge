@@ -15,6 +15,7 @@ import net.minecraft.world.level.Level
 /** 26.1's coffin item: EQUIPPABLE(CHEST), repairable(PLANKS), enchantable(1), BREAK_SOUND. */
 class CoffinItem(properties: Properties) : Item(properties), Equipable {
     override fun getEquipmentSlot(): EquipmentSlot = EquipmentSlot.CHEST
+    override fun getEquipSound(): net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> = net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_TURTLE
 
     override fun use(level: Level, player: Player, hand: InteractionHand): InteractionResultHolder<ItemStack> =
         swapWithEquipmentSlot(level, player, hand, EquipmentSlot.CHEST)

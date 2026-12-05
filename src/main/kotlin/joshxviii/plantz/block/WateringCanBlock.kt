@@ -29,8 +29,9 @@ import net.minecraft.world.phys.shapes.Shapes
 import net.minecraft.world.phys.shapes.VoxelShape
 
 class WateringCanBlock(properties: Properties) : HorizontalDirectionalBlock(properties), SimpleWaterloggedBlock  {
+    override fun codec(): MapCodec<out WateringCanBlock> { return BLOCK_CODEC }
     companion object {
-        val CODEC: MapCodec<WateringCanBlock> = simpleCodec(::WateringCanBlock)
+        val BLOCK_CODEC: MapCodec<WateringCanBlock> = simpleCodec(::WateringCanBlock)
         val SHAPE: VoxelShape = Util.make {
             Shapes.or(
                 column(6.0, 0.0, 6.0),
@@ -102,5 +103,4 @@ class WateringCanBlock(properties: Properties) : HorizontalDirectionalBlock(prop
         return canSupportCenter(level, pos.relative(direction), direction.opposite)
     }
 
-    override fun codec(): MapCodec<out WateringCanBlock> { return CODEC }
 }

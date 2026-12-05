@@ -124,12 +124,12 @@
   "effect.plantz.painted.purple": "Покрашен в фиолетовый",
   "effect.plantz.painted.magenta": "Покрашен в сиреневый",
   "effect.plantz.painted.pink": "Покрашен в розовый",
-
   "component.plantz.stored_sun.description": "Хранит и использует собранное солнце",
   "component.plantz.stored_sun": "%s / %s",
   "component.plantz.stored_water.description": "Используется для поливки растений",
   "component.plantz.stored_water": "Вода: %s / %s",
   "component.plantz.item_cost": "Цена (%s): %s",
+
   "component.blocks_damage.desc": "Блокирует снаряды:",
   "component.blocks_damage": "Шанс сломаться: %s%%",
   "item.plantz.zombie_banner": "Флаг Мозгоф",

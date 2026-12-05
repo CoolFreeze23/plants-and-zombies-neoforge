@@ -2,16 +2,9 @@ package joshxviii.plantz
 
 import net.minecraft.world.level.gameevent.GameEvent
 import net.minecraft.world.entity.Leashable
-import com.mojang.datafixers.util.Either
-import com.mojang.serialization.Codec
-import com.mojang.serialization.codecs.RecordCodecBuilder
-import io.netty.buffer.ByteBuf
 import joshxviii.plantz.PazMain.MODID
 import joshxviii.plantz.entity.Balloon
 import joshxviii.plantz.entity.plant.Plant
-import joshxviii.plantz.raid.BossType
-import joshxviii.plantz.raid.WaveType
-import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.Vec3i
@@ -20,14 +13,10 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.NbtUtils
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
-import net.minecraft.resources.ResourceKey
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import joshxviii.plantz.compat.ARGB
 import net.minecraft.util.Mth
-import net.minecraft.network.codec.ByteBufCodecs
-import net.minecraft.network.codec.StreamCodec
-import net.minecraft.world.InteractionResult
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.damagesource.DamageTypes
 import net.minecraft.world.entity.*
@@ -46,13 +35,13 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.pathfinder.Path
-import net.minecraft.world.level.storage.loot.LootTable
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import java.time.LocalDate
 import java.time.Month
 import java.time.MonthDay
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.pow
@@ -82,37 +71,6 @@ object SeasonalEvents {
 
     fun isChristmas(): Boolean =
         isNear(MonthDay.of(Month.DECEMBER, 25))
-}
-
-interface PlantHeadAttachment {
-    fun `plantz$hasPlantOnHead`(): Boolean
-    fun `plantz$getPlant`(): Plant?
-    fun `plantz$setPlant`(value: Plant?)
-    fun `plantz$getPlantData`(): CompoundTag
-    fun `plantz$setPlantData`(value: CompoundTag)
-    companion object {
-        fun potHelmetPlaceInteraction(level: Level, pos: BlockPos, player: Player) : InteractionResult {
-            if (level !is ServerLevel) return InteractionResult.PASS
-            val hasPlant = (player as PlantHeadAttachment).`plantz$hasPlantOnHead`()
-            if (hasPlant && player.isShiftKeyDown) {
-                val plant = player.`plantz$getPlant`()?: return InteractionResult.FAIL
-                val plantBox = plant.boundingBox.move(pos.multiply(-1))
-                val placePos = pos.above()
-
-                if (level.getEntitiesOfClass(Plant::class.java, AABB(placePos)).isNotEmpty()) {
-                    player.displayClientMessage(Component.translatable("message.plantz.already_planted").withStyle(ChatFormatting.RED), true)
-                    return InteractionResult.FAIL
-                }
-
-                plant.detachFromEntity()
-                plant.setPos(placePos.x.toDouble(), placePos.y.toDouble(), placePos.z.toDouble())
-                // TODO custom sounds.
-                plant.playSound(PazCompatSounds.HAPPY_GHAST_UNEQUIP.get())
-                return InteractionResult.SUCCESS
-            }
-            return InteractionResult.PASS
-        }
-    }
 }
 
 data class HSV(
@@ -196,6 +154,29 @@ fun Vec3.toAngle(): Float {
 
 fun Item.name(): Component = Component.translatable(this.descriptionId)
 
+fun AABB.clampSize(
+    maxSizeX: Double = 1.0,
+    maxSizeY: Double = 1.0,
+    maxSizeZ: Double = 1.0,
+): AABB {
+    val sx = xsize
+    val sy = ysize
+    val sz = zsize
+
+    if (sx <= maxSizeX && sy <= maxSizeY && sz <= maxSizeZ) return this
+
+    val cx = (minX + maxX) * 0.5
+    val cy = (minY + maxY) * 0.5
+    val cz = (minZ + maxZ) * 0.5
+
+    return AABB.ofSize(
+        Vec3(cx, cy, cz),
+        sx.coerceAtMost(maxSizeX),
+        sy.coerceAtMost(maxSizeY),
+        sz.coerceAtMost(maxSizeZ),
+    )
+}
+
 fun Entity.getHeldBalloons(): List<Balloon> = leashableLeashedTo().filterIsInstance<Balloon>()
 
 /** 26.1 `Leashable.leashableLeashedTo(entity)`: the leashables in leash range whose holder is this entity. */
@@ -220,18 +201,15 @@ fun Entity.canWearPlant(): Boolean {
             && this.isAlive && !this.isDeadOrDying && !this.isRemoved
             && !(this is ServerPlayer && (this.isSpectator))
 }
-fun Entity.tryToSetPlantOnHead(entityTag: CompoundTag): Boolean {
-    if (this.canWearPlant() && !(this as PlantHeadAttachment).`plantz$hasPlantOnHead`()) {
-        this.`plantz$setPlantData`(entityTag)
-        return true
-    }
-    return false
-}
 fun Entity.positionPlant(plant: Plant) {
     val moveFunction: MoveFunction = { entity: Entity, x: Double, y: Double, z: Double -> entity.setPos(x, y, z) }
-    val scale = (this as? LivingEntity)?.scale ?: 1.0f
-    val pitch = this.xRot * Mth.DEG_TO_RAD
-    val yaw = this.yRot * Mth.DEG_TO_RAD
+    val living = this as? LivingEntity
+    val scale = living?.scale ?: 1.0f
+
+    val yawDeg = this.yRot
+    val pitchDeg = this.xRot
+    val pitch = pitchDeg * Mth.DEG_TO_RAD
+    val yaw = yawDeg * Mth.DEG_TO_RAD
 
     val rotated = Vec3(0.0, 0.55 * scale, 0.0).xRot(-pitch).yRot(-yaw)
     val position = this.position().add(
@@ -245,7 +223,11 @@ fun Entity.positionPlant(plant: Plant) {
         position.y - offset.y,
         position.z - offset.z
     )
-    plant.yRot = this.yHeadRot
+    if (plant.level() is ServerLevel && plant.target == null) {
+        plant.yRot = yawDeg
+        plant.yHeadRot = yawDeg
+        plant.xRot = 0f
+    }
 }
 
 fun Player.hasSpaceForSun(item: ItemStack): Boolean {
@@ -301,7 +283,9 @@ fun Player.removeItemFromInventory(itemType: Item?, amount: Int = 1): Int {
     return inventory.clearOrCountMatchingItems({ it.`is`(itemType) }, amount, inventoryMenu.getCraftSlots())
 }
 
-fun clampYRot(yaw: Float): Float = Direction.fromYRot(yaw.toDouble()).toYRot()
+fun clampYRot(yaw: Float, flip: Boolean = false): Float = Direction.fromYRot(yaw.toDouble()).apply { if(flip) opposite }.toYRot()
+
+fun String.capitalize() = replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
 
 fun Float.percentFormat(): String = "%.0f%%".format(this * 100)
 
@@ -422,7 +406,7 @@ fun LivingEntity.attackRange(): Double {
 }
 
 fun LivingEntity.withinAttackRange(entity: Entity, plus: Double = 0.0): Boolean {
-    return entity.distanceToSqr(this) <= this.attackRange().plus(plus).pow(2)
+    return entity.distanceToSqr(this) <= (this.attackRange().plus(plus)).pow(2)
 }
 
 fun Path?.getEndPos(): BlockPos? = this?.endNode?.let { BlockPos(it.x, it.y, it.z) }

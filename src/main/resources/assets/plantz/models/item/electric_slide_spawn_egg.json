@@ -1,0 +1,11 @@
+{
+  "parent": "plantz:item/spawn_egg/electric_slide/electric_slide",
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "plantz:item/spawn_egg/electric_slide/boogaloo"
+    }
+  ]
+}

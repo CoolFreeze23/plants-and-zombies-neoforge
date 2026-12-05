@@ -113,7 +113,7 @@ fun Plant.processGloveItem(player: Player, item: ItemStack, hand: InteractionHan
         // owner check
         !verifyOwner(player) -> return false
         // roll wallnut
-        (this is WallNut && this.isRolling) -> {
+        (this.rolling) -> {
             dropAllLeashConnections(player)
             deltaMovement = Vec3.ZERO
         }
@@ -155,7 +155,7 @@ fun Plant.processSeedPacketInteraction(player: Player, itemStack: ItemStack, han
     // 26.1 player.cooldowns.isOnCooldown(itemStack): seed packet USE_COOLDOWN groups are SeedPacketCooldowns
     if (SeedPacketCooldowns.isOnCooldown(player, itemStack) || player.cooldowns.isOnCooldown(itemStack.item)) return PacketInteractionResult.FAIL
     if (!verifyOwner(player)) return PacketInteractionResult.FAIL
-    val type = itemStack.get(DataComponents.ENTITY_DATA)?.let { EntityType.by(it.copyTag()).orElse(null) }
+    val type = SeedPacketItem.typeFromStack(itemStack)
     val availableSun = player.getTotalSun()
     val sunCost = itemStack.get(PazComponents.SUN_COST)?.getSunCost(type)?: 0
     val cantAfford = sunCost > availableSun && !player.hasInfiniteMaterials()
@@ -218,11 +218,14 @@ fun Plant.pumpkinSeedInteraction(itemStack: ItemStack, cantAfford: Boolean, play
         )?.let {
             val pumpkinData = this.saveAsCompoundTag()
 
+            //TODO pumpkin gets received sun / water
             val filteredData = pumpkinData.copy().apply {
                 remove("Health")
                 remove("CustomName")
                 remove("plantz:State")
                 remove("plantz:Cooldown")
+                remove("plantz:ReceivedSun")
+                remove("plantz:ReceivedWater")
             }
             val mergedData = entityDataOf(seedType, seedData.copyTag().apply { remove("id") }.merge(filteredData))
             mergedData.loadInto(it)
@@ -244,6 +247,7 @@ fun Entity.saveAsCompoundTag(discards: List<String> = listOf("Pos")): CompoundTa
     if (this is Plant) plantSaveData(ValueOutput.of(tag, registryAccess()))
     discards.forEach { tag.remove(it) }
     tag.remove("plantz:PumpkinArmor")
+    tag.remove("plantz:IsAsleep")
     tag.remove("Motion")
     tag.remove("leash")
     tag.remove("UUID")

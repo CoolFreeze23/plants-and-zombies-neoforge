@@ -5,28 +5,18 @@
       "bonus_rolls": 0,
       "entries": [
         {
+          "name": "plantz:football_helmet",
           "type": "minecraft:item",
-          "conditions": [
-            {
-              "condition": "minecraft:random_chance",
-              "chance": 0.02
-            }
-          ],
           "functions": [
-            {
-              "count": 1,
-              "function": "minecraft:set_count"
-            },
             {
               "function": "minecraft:set_damage",
               "damage": {
-                "min": 0.2,
+                "type": "minecraft:uniform",
+                "min": 0.4,
                 "max": 0.9
-              },
-              "add": false
+              }
             }
-          ],
-          "name": "plantz:football_helmet"
+          ]
         }
       ],
       "rolls": 1,
@@ -37,6 +27,10 @@
           "predicate": {
             "type": "#plantz:drop_loot_when_killed_by"
           }
+        },
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.02
         }
       ]
     }

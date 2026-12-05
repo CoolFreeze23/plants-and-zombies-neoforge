@@ -1,16 +1,36 @@
 package joshxviii.plantz.mixin.client;
 
-import net.minecraft.client.model.HumanoidModel;
+import joshxviii.plantz.PazComponents;
+import joshxviii.plantz.animation.HumanoidModelAnimation;
+import joshxviii.plantz.renderer.RenderingUtilsKt;
+import joshxviii.plantz.compat.client.animation.KeyframeAnimation;
+import joshxviii.plantz.compat.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import joshxviii.plantz.compat.client.state.HumanoidRenderState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.function.Function;
+
+import static joshxviii.plantz.PazModels.*;
 
 /**
+ * Port: targets the compat 26.1-style HumanoidModel the mod's zombies render with; 1.21.1's own HumanoidModel
+ * (players, vanilla mobs) gets the same from HumanoidModelVanillaMixin.
  * @author Josh
  */
 @Mixin(HumanoidModel.class)
 public class HumanoidModelMixin {
+
+    @Unique
+    private KeyframeAnimation skateAnimation;
+    @Unique
+    private KeyframeAnimation railGrindAnimation;
 
     @Shadow @Final
     public ModelPart head;
@@ -27,4 +47,35 @@ public class HumanoidModelMixin {
     @Shadow @Final
     public ModelPart body;
 
+    @Inject(method = "<init>(Lnet/minecraft/client/model/geom/ModelPart;Ljava/util/function/Function;)V", at = @At("TAIL"))
+    public void addAnim(ModelPart root, Function<?, ?> renderType, CallbackInfo ci) {
+        skateAnimation = KeyframeAnimation.bake(HumanoidModelAnimation.roller_skate, root);
+        railGrindAnimation = KeyframeAnimation.bake(HumanoidModelAnimation.rail_grind, root);
+    }
+
+    @Inject(method = "setupAnim(Ljoshxviii/plantz/compat/client/state/HumanoidRenderState;)V", at = @At("TAIL"))
+    public void setupAnim(HumanoidRenderState state, CallbackInfo ci) {
+        var isSkating = state.getDataOrDefault(IS_SKATING, false);
+        var isRailGrinding = state.getDataOrDefault(IS_RAIL_GRINDING, false);
+        if (isSkating || isRailGrinding){
+            var pos = state.walkAnimationPos;
+            var speed = state.walkAnimationSpeed;
+            var f = 1-(speed);
+            RenderingUtilsKt.scaleDownRotation(leftArm, f);
+            RenderingUtilsKt.scaleDownRotation(rightArm, f);
+            RenderingUtilsKt.scaleDownRotation(leftLeg, f);
+            RenderingUtilsKt.scaleDownRotation(rightLeg, f);
+            if (isRailGrinding) railGrindAnimation.applyWalk(0, speed, 2f, 1f);
+            else skateAnimation.applyWalk(pos, speed, 2f, 1f);
+        }
+
+        var hasBodyBlocker = state.chestEquipment.has(PazComponents.WORN_BODY_BLOCKER);
+        if (hasBodyBlocker) {
+            head.x = 0f;
+            head.z = 0f;
+            head.xRot = body.xRot;
+            head.yRot = body.yRot;
+            head.zRot = body.zRot;
+        }
+    }
 }

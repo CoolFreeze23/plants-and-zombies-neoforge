@@ -1,6 +1,7 @@
 package joshxviii.plantz.entity.plant
 
 import net.minecraft.core.Direction
+import net.minecraft.core.particles.ParticleOptions
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
@@ -113,3 +114,12 @@ class InterpolationHandler(private val entity: Entity, private val interpolation
         previousTickRot = null
     }
 }
+
+/**
+ * 26.1 `ServerLevel.sendParticles(options, overrideLimiter, alwaysShow, ...)`: overrideLimiter is 1.21.1's per-player
+ * long-distance send; alwaysShow (ignore the client's particle setting) has no 1.21.1 equivalent.
+ */
+fun <T : ParticleOptions> ServerLevel.sendParticles(
+    options: T, overrideLimiter: Boolean, alwaysShow: Boolean,
+    x: Double, y: Double, z: Double, count: Int, xDist: Double, yDist: Double, zDist: Double, speed: Double
+): Int = players().count { sendParticles(it, options, overrideLimiter, x, y, z, count, xDist, yDist, zDist, speed) }

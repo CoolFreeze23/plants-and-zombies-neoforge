@@ -5,6 +5,7 @@ import net.neoforged.fml.loading.FMLEnvironment
 import net.neoforged.fml.loading.FMLPaths
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.EntityType
 import java.nio.file.Files
 import java.nio.file.Path
@@ -75,16 +76,19 @@ data class ServerConfig(
         "plantz:coffeebean"             to 2,
         "plantz:grave_buster"           to 3,
         "plantz:pumpkin"                to 6,
+        "plantz:squash"                 to 4
     ),
-    var graveStoneActivationRange: Double = 24.0
+    var graveStoneActivationRange: Double = 24.0,
+    var enableExperimentalFeatures: Boolean = false
 )
 data class ClientConfig(
     var showDebugInfo: Boolean = false,
-    var splitItemTabs: Boolean = false,
+    var splitItemTabs: Boolean = true,
     var showRaidUi: Boolean = true,
     var showSunInfo: Boolean = false,
     /** Port: volume of 26.1's UI sound category (raid announcements), which 1.21.1 doesn't have; set in Music & Sounds. */
     var uiVolume: Double = 1.0,
+    var raidMusicChannel: String = "MUSIC"
 )
 
 object PazConfig {
@@ -149,6 +153,11 @@ object PazConfig {
         get() = client.showSunInfo
     val UI_VOLUME: Float
         get() = client.uiVolume.coerceIn(0.0, 1.0).toFloat()
+
+    val RAID_MUSIC_CHANNEL: String
+        get() = client.raidMusicChannel
+
+
     val COFFEE_BUFF_DURATION: Int
         get() = server.coffeeBuffDuration.coerceAtLeast(0)
 
@@ -178,6 +187,9 @@ object PazConfig {
 
     val GRAVESTONE_ACTIVATION_RANGE: Double
         get() = server.graveStoneActivationRange
+
+    val EXPERIMENTAL_FEATURES_ENABLED: Boolean
+        get() = server.enableExperimentalFeatures
 
     fun getGrowTime(sunCost: Int, zenBuff: Boolean): Int {
         val time = server.seedGrowTime.coerceAtLeast(0) + (sunCost * server.extraGrowTimePerSun.coerceAtLeast(0))
@@ -239,5 +251,11 @@ object PazConfig {
     fun putDefaultAlloyCost(entityId: ResourceLocation, alloyCost: Int) {
         server.alloyCosts.putIfAbsent(entityId.toString(), alloyCost.coerceAtLeast(0))
         saveServer()
+    }
+
+    fun raidMusicChannel(): SoundSource = when (RAID_MUSIC_CHANNEL.uppercase()) {
+        "AMBIENT" -> SoundSource.AMBIENT
+        "UI" -> SoundSource.MASTER // 1.21.1 has no UI category
+        else -> SoundSource.MUSIC
     }
 }
