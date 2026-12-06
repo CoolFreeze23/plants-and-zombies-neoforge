@@ -12,9 +12,9 @@ the minimum changes 1.21.1 forces; the newer vanilla APIs upstream relies on are
 | `src/main/kotlin/joshxviii/plantz/**`, `src/main/java/joshxviii/plantz/{model,animation}/**` | Upstream code (main and client source sets merged into one; client classes are only touched on the client) |
 | `src/main/java/joshxviii/plantz/compat/**` | 26.1 APIs re-implemented on 1.21.1 (below) |
 | `src/main/java/joshxviii/plantz/mixin/**` | Upstream mixins retargeted to 1.21.1, plus port mixins (bucket helmet, wall-nut collision, graveyard sun burn/ambience) |
-| `src/main/kotlin/joshxviii/plantz/integration/**` | Optional Iris, Vanilla Backport, Copper Age Backport and Backported Spears support (registry lookups with 1.21.1 fallbacks, so nothing links against the backports) |
+| `src/main/kotlin/joshxviii/plantz/integration/**` | Optional Iris and Vanilla Backport support (registry lookups with 1.21.1 fallbacks, so nothing links against the backport) |
 | `src/main/kotlin/joshxviii/plantz/client/GraveyardAmbience.kt` | The graveyard's 26.1 environment attributes (fog, clouds, sunrise, light) |
-| `src/main/resources/resourcepacks/{vanillabackport,copperagebackport}_compat` | Built-in data packs, each enabled only when its backport is installed (they override different files) |
+| `src/main/resources/resourcepacks/vanillabackport_compat` | Built-in data pack, enabled only when Vanilla Backport is installed |
 | `src/gametest/**` | Dev-only GameTests (not packaged), 151 tests covering plants, zombies, raids, blocks/items, protection and data |
 
 ## Entry points
@@ -45,7 +45,7 @@ Mirrors 26.1 names and semantics, so upstream code ports with import changes:
   textures and those sounds from a local 26.1+ game install (vanilla launcher / Prism), never shipped in the jar.
   The baby armor uses `CompatModelLayers.ZOMBIE_BABY_ARMOR_26_1` (26.1 UVs) when its texture is there.
 - `client.OnShelfDisplay` + `META-INF/enumextensions.json` + `CopperShelfRendererMixin` (optional, `require = 0`): 26.1's
-  `on_shelf` display context, used by Copper Age Backport's shelves.
+  `on_shelf` display context, used by Vanilla Backport's shelves.
 - Item blocking: 26.1's `minecraft:blocks_attacks` is `item/component/BlocksAttacks` (`plantz:blocks_attacks`, set on the
   newspaper, door shield and coffin). Held blockers are 1.21.1 shields (`ItemAbilities.SHIELD_BLOCK`) and the worn coffin
   blocks through the same `BlocksAttacks.onShieldBlock` (NeoForge `LivingShieldBlockEvent`), which applies the arc,

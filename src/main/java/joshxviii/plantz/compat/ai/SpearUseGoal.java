@@ -15,10 +15,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * 26.1 SpearUseGoal: approach the target, charge it with the spear down, back off, repeat.
- * 1.21.1 has no spears; the {@code minecraft:kinetic_weapon} component and the spear items come from a backport mod
- * such as Backported Spears, so without one this goal never starts. Backported Spears ships its own copy of the goal,
- * but that copy never resets after its first charge (the mob then stands still for as long as it has a target), so
- * the mod's mobs use this one.
+ * 1.21.1 has no spears; the {@code minecraft:kinetic_weapon} component and the spear items come from Vanilla Backport,
+ * so without it this goal never starts. Vanilla Backport gives zombies its own copy of the goal; the mod's mobs use
+ * this one instead (PazVanillaBackportCompat.onEntityJoinLevel).
  * <p>
  * Differences from 26.1: the kinetic weapon data is read from the backport ({@link KineticWeapon}); 1.21.1's
  * {@code LandRandomPos.getPosAway} has no minimum distance; the mount speed uses 26.1's {@code chargeSpeedModifier}

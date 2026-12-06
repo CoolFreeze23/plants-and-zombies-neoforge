@@ -7,6 +7,7 @@ import joshxviii.plantz.PazCompatSounds
 import joshxviii.plantz.PazEntities
 import joshxviii.plantz.PazRegistries
 import joshxviii.plantz.PazTags
+import joshxviii.plantz.compat.KineticWeapon
 import joshxviii.plantz.compat.ai.SpearUseGoal
 import joshxviii.plantz.pazResource
 import net.minecraft.core.BlockPos
@@ -59,16 +60,13 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate
 /**
  * Data parity tests: recipes, loot tables, advancements, tags, worldgen, trades and data registries behave like the
  * upstream 26.1 data. The recipe and advancement tables are generated from the untouched upstream JSON (e92d5937).
- * They pass with and without Vanilla Backport, Copper Age Backport and Backported Spears (`./gradlew runGameTestServer
- * -PwithVanillaBackport -PwithCopperAgeBackport -PwithSpears`).
+ * They pass with and without Vanilla Backport (`./gradlew runGameTestServer -PwithVanillaBackport`).
  */
 @GameTestHolder("plantz")
 @PrefixGameTestTemplate(false)
 object DataGameTests {
     private const val PLATFORM = CoreGameTests.PLATFORM
     private val vanillaBackport: Boolean get() = ModList.get().isLoaded("vanillabackport")
-    private val copperAgeBackport: Boolean get() = ModList.get().isLoaded("copperagebackport")
-    private val spears: Boolean get() = ModList.get().isLoaded("spears")
 
     private fun rl(id: String) = ResourceLocation.parse(id)
     private fun item(id: String): Item {
@@ -383,17 +381,17 @@ object DataGameTests {
     }
 
     /**
-     * Copper Age Backport brings back upstream's copper content (its pack, the copper shovel icon, copper gnome tools and
-     * the copper chest / copper golem sounds); without it the 1.21.1 stand-ins are used.
+     * Vanilla Backport brings back upstream's copper content (the copper shovel icon, copper gnome tools and spears, the
+     * copper chest / copper golem sounds); without it the 1.21.1 stand-ins are used.
      */
     @JvmStatic
     @GameTest(template = PLATFORM)
-    fun copperAgeBackportContent(helper: GameTestHelper) {
+    fun vanillaBackportCopperContent(helper: GameTestHelper) {
         val server = helper.level.server
-        val packOn = server.packRepository.selectedIds.any { it.contains("copperagebackport_compat") }
-        helper.assertTrue(packOn == copperAgeBackport, "copper pack enabled=$packOn, mod loaded=$copperAgeBackport")
+        val packOn = server.packRepository.selectedIds.any { it.contains("vanillabackport_compat") }
+        helper.assertTrue(packOn == vanillaBackport, "backport pack enabled=$packOn, mod loaded=$vanillaBackport")
         val icon = server.advancements.get(pazResource("relocation"))!!.value().display().get().icon
-        helper.assertTrue(itemId(icon) == if (copperAgeBackport) "minecraft:copper_shovel" else "minecraft:iron_shovel", "relocation icon ${itemId(icon)}")
+        helper.assertTrue(itemId(icon) == if (vanillaBackport) "minecraft:copper_shovel" else "minecraft:iron_shovel", "relocation icon ${itemId(icon)}")
 
         val tools = mutableSetOf<String>()
         repeat(120) {
@@ -402,40 +400,49 @@ object DataGameTests {
             gnome.mainHandItem.takeIf { !it.isEmpty }?.let { tools += itemId(it) }
             gnome.discard()
         }
-        // Backported Spears registers its copper spear only together with Copper Age Backport
-        val spear = if (!spears) "minecraft:stone_sword" else if (copperAgeBackport) "minecraft:copper_spear" else "minecraft:stone_spear"
-        val expectedTools = if (copperAgeBackport) setOf("minecraft:copper_axe", spear, "minecraft:bow", "minecraft:copper_pickaxe")
-            else setOf("minecraft:stone_axe", spear, "minecraft:bow", "minecraft:stone_pickaxe")
+        val expectedTools = if (vanillaBackport) setOf("minecraft:copper_axe", "minecraft:copper_spear", "minecraft:bow", "minecraft:copper_pickaxe")
+            else setOf("minecraft:stone_axe", "minecraft:stone_sword", "minecraft:bow", "minecraft:stone_pickaxe")
         helper.assertTrue(tools == expectedTools, "gnome tools $tools, expected $expectedTools")
 
-        // the copper sounds come from Copper Age Backport when installed (its ids), else the port's stand-ins
-        for ((sound, cabId) in listOf(PazCompatSounds.COPPER_CHEST_OPEN to "block.copper_chest.open", PazCompatSounds.COPPER_CHEST_CLOSE to "block.copper_chest.close",
-                PazCompatSounds.COPPER_GOLEM_BECOME_STATUE to "entity.copper_golem.become_statue")) {
+        // the copper sounds are Vanilla Backport's own events when installed, else the port's stand-ins
+        for (sound in listOf(PazCompatSounds.COPPER_CHEST_OPEN, PazCompatSounds.COPPER_CHEST_CLOSE, PazCompatSounds.COPPER_GOLEM_BECOME_STATUE)) {
             val played = BuiltInRegistries.SOUND_EVENT.getKey(sound.get())
-            val expected = if (copperAgeBackport) ResourceLocation.withDefaultNamespace(cabId) else pazResource("compat." + sound.id)
+            val expected = if (vanillaBackport) ResourceLocation.withDefaultNamespace(sound.id) else pazResource("compat." + sound.id)
             helper.assertTrue(played == expected, "${sound.id} plays $played, expected $expected")
         }
         helper.succeed()
     }
 
     /**
-     * Gnomes and zombies have the compat copy of 26.1's spear goal (the plain zombies only with Backported Spears, whose
-     * mixin adds a spear goal to vanilla zombies that the port swaps for the compat one), and never the mod's own copy.
+     * Gnomes and the mod's zombies have exactly one spear goal, the port's copy of 26.1's (Vanilla Backport gives every
+     * zombie its own copy when it joins the level; the mod's mobs swap it for the port's). Vanilla zombies keep the
+     * backport's goal. Vanilla Backport's spears carry the kinetic weapon and stab swing components the goal reads.
      */
     @JvmStatic
     @GameTest(template = PLATFORM)
     fun spearGoals(helper: GameTestHelper) {
-        for ((type, expected) in listOf("gnome" to 1, "browncoat" to if (spears) 1 else 0, "gargantuar" to 1)) {
+        val modGoal = "com.blackgear.vanillabackport.common.level.entities.ai.goal.SpearUseGoal"
+        for ((type, expected) in listOf("gnome" to 1, "browncoat" to if (vanillaBackport) 1 else 0, "gargantuar" to 1)) {
             @Suppress("UNCHECKED_CAST")
             val mob = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(pazResource(type)) as EntityType<Mob>, 7, 2, 7)
             val goals = mob.goalSelector.availableGoals.map { it.goal.javaClass.name }
             val compatGoals = goals.count { it == SpearUseGoal::class.java.name }
-            helper.assertTrue(compatGoals == expected && goals.none { it.endsWith(".UseSpearGoal") },
-                "$type has $compatGoals compat spear goals, expected $expected (Backported Spears loaded: $spears): $goals")
+            helper.assertTrue(compatGoals == expected && modGoal !in goals,
+                "$type has $compatGoals compat spear goals, expected $expected (Vanilla Backport loaded: $vanillaBackport): $goals")
             mob.discard()
         }
-        val stoneSpear = BuiltInRegistries.ITEM.containsKey(ResourceLocation.withDefaultNamespace("stone_spear"))
-        helper.assertTrue(stoneSpear == spears, "stone spear registered: $stoneSpear (Backported Spears loaded: $spears)")
+        val zombie = helper.spawn(EntityType.ZOMBIE, 7, 2, 7)
+        val zombieGoals = zombie.goalSelector.availableGoals.map { it.goal.javaClass.name }
+        helper.assertTrue(zombieGoals.count { it == modGoal } == (if (vanillaBackport) 1 else 0) && SpearUseGoal::class.java.name !in zombieGoals,
+            "vanilla zombie spear goals: $zombieGoals")
+        zombie.discard()
+
+        val stoneSpear = BuiltInRegistries.ITEM.getOptional(ResourceLocation.withDefaultNamespace("stone_spear"))
+        helper.assertTrue(stoneSpear.isPresent == vanillaBackport, "stone spear registered: ${stoneSpear.isPresent} (Vanilla Backport loaded: $vanillaBackport)")
+        stoneSpear.ifPresent {
+            val stack = ItemStack(it)
+            helper.assertTrue(KineticWeapon.of(stack) != null && KineticWeapon.isStab(stack), "stone spear kinetic weapon ${KineticWeapon.of(stack)}, stab ${KineticWeapon.isStab(stack)}")
+        }
         helper.succeed()
     }
 

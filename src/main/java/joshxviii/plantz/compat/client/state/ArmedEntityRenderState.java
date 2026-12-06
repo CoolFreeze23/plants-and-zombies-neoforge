@@ -12,7 +12,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public class ArmedEntityRenderState extends LivingEntityRenderState {
-    /** 26.1 ItemTags.SPEARS; on 1.21.1 spears come from a backport mod (e.g. Backported Spears). */
+    /** 26.1 ItemTags.SPEARS; on 1.21.1 spears come from Vanilla Backport. */
     public static final TagKey<Item> SPEARS = TagKey.create(Registries.ITEM, ResourceLocation.withDefaultNamespace("spears"));
 
     public HumanoidArm mainArm = HumanoidArm.RIGHT;

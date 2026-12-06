@@ -9,7 +9,6 @@ import joshxviii.plantz.ai.goal.FlyingPathfindingGoal
 import joshxviii.plantz.compat.ai.SpearUseGoal
 import joshxviii.plantz.ai.pathfinding.PazFlyingPathNavigation
 import joshxviii.plantz.ai.pathfinding.PazGroundPathNavigation
-import joshxviii.plantz.integration.PazSpearsCompat
 import joshxviii.plantz.raid.*
 import joshxviii.plantz.raid.ZombieRaid.Companion.RAID_DISTANCE
 import net.minecraft.core.BlockPos
@@ -367,12 +366,11 @@ abstract class PazZombie(type: EntityType<out PazZombie>, level: Level) : Zombie
 
     override fun registerGoals() {
         super.registerGoals()
-        PazSpearsCompat.replaceModSpearGoal(this, this.goalSelector)
         this.goalSelector.addGoal(7, FlyingPathfindingGoal(this, hoverGroundHeight = 1.5))
     }
 
     fun addBehaviourGoalsNoMelee() {
-        this.goalSelector.addGoal(2, SpearUseGoal<Zombie>(this, 1.0, 1.0, 10.0f, 2.0f)) // spears need a backport mod
+        this.goalSelector.addGoal(2, SpearUseGoal<Zombie>(this, 1.0, 1.0, 10.0f, 2.0f)) // spears need Vanilla Backport
         this.goalSelector.addGoal(6, MoveThroughVillageGoal(this, 1.0, true, 4) { this.canBreakDoors() })
         this.goalSelector.addGoal(7, WaterAvoidingRandomStrollGoal(this, 1.0))
         this.targetSelector.addGoal(1, HurtByTargetGoal(this).setAlertOthers(ZombifiedPiglin::class.java))

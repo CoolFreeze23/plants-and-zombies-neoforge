@@ -18,21 +18,20 @@ Optional, detected automatically:
   (with 26.1's subtitles) and baby armor maps the adult textures. Installing 26.1 from the launcher once is enough.
 - **Iris** (+ Sodium): with a shader pack active, the paint overlay renders through Iris' entity program, like the
   26.1 original's Iris hook. Tested with Iris 1.8.12 + Sodium 0.6.13 and Complementary Reimagined.
-- **Vanilla Backport** (+ Platform): brings back the 26.1 content that needs newer vanilla blocks and sounds. A built-in
-  data pack (auto-enabled) adds pale moss, leaf litter and firefly bushes to the graveyard, pale oak dead trees with
-  pale moss and leaf litter, gravestones on pale moss, and leaf-litter tint; tags pick up pale moss carpet and the pale
-  garden; its creaking and happy ghast sounds are used for the tangle kelp and the plant pot. Tested with Vanilla Backport 1.1.7.10 + Platform 1.3.3.
-- **Copper Age Backport**: brings back the 26.1 copper content. Gnomes spawn with copper axes and pickaxes, the
-  relocation advancement shows a copper shovel (built-in data pack, auto-enabled), its copper chest and copper golem
-  statue and step sounds are used for the mailboxes, garden gnomes and robo zombie, and
-  Plants & Zombies items on its shelves use their 26.1 `on_shelf` transforms. Copper golems are immune to electric plants. Tested with Copper Age Backport 0.1.5 (0.1.4 crashes on startup on current NeoForge 21.1, a bug fixed in 0.1.5); works alongside Vanilla Backport.
+- **Vanilla Backport** (+ Platform): brings back the 26.1 content that needs newer vanilla blocks, items and sounds.
+  - **Graveyard** (built-in data pack, auto-enabled): pale moss, leaf litter and firefly bushes, pale oak dead trees
+    with pale moss and leaf litter, gravestones on pale moss, and leaf-litter tint; tags pick up pale moss carpet and
+    the pale garden.
+  - **Copper:** gnomes spawn with copper axes and pickaxes, the relocation advancement shows a copper shovel, and
+    copper golems are immune to electric plants.
+  - **Spears:** gnomes spawn with copper spears, gnomes and plant zombies charge with spears (the port's copy of 26.1's
+    `SpearUseGoal`, which replaces the backport's own spear goal on the mod's mobs), and they hold spears in 26.1's
+    spear arm pose.
+  - **Shelves:** Plants & Zombies items on its shelves use their 26.1 `on_shelf` transforms.
+  - **Sounds:** its creaking, happy ghast, copper chest and copper golem sounds are used for the tangle kelp, the plant
+    pot, the mailboxes, garden gnomes and robo zombie.
+  - Tested with Vanilla Backport 1.2.2 + Platform 1.4.2.
 - **Jade**: looking at a Sun Battery shows how much sun it holds, like upstream's Jade plugin.
-- **Backported Spears**: brings back the 26.1 spears. Gnomes spawn with spears again (a copper spear with Copper Age
-  Backport installed too, since Backported Spears only adds copper spears then; otherwise a stone spear), gnomes and
-  plant zombies charge with spears again (the port's copy of 26.1's `SpearUseGoal`), and they hold spears in 26.1's
-  spear arm pose. Tested with Backported Spears 1.8.0. Its own spear goal for vanilla zombies stops after the first
-  charge (the zombie then stands still while it has a target); the port replaces it on plant zombies, but vanilla
-  zombies with spears keep the mod's behaviour.
 
 ### Experimental features
 Like upstream, the Time Machine, its Time Space and Gnome Space dimensions, the Citron and Royal Sunflower seed packets,
@@ -50,7 +49,7 @@ Gnome Space has no way in yet (upstream too); `/execute in plantz:gnome_space ru
 ./gradlew build                 # jar in build/libs
 ./gradlew runGameTestServer     # all GameTests (dev only, not packaged)
 ./gradlew runClient             # dev client;  runServer / runClientMp for multiplayer
-./gradlew runClient -PwithIris -PwithVanillaBackport -PwithCopperAgeBackport -PwithSpears   # dev runs with the optional mods
+./gradlew runClient -PwithIris -PwithVanillaBackport   # dev runs with the optional mods
 ```
 
 ## What was verified
@@ -73,13 +72,12 @@ Gnome Space has no way in yet (upstream too); `/execute in plantz:gnome_space ru
   tables (a GameTest guards them, since upstream's own `pt_br` differs in places); mod-only names keep upstream's wording.
 - Dev client: every entity and block entity renderer, item icons, screens (mailbox, collection box, time machine),
   raid overlay, particles, graveyard ambience; with Iris + a shader pack; with Vanilla Backport.
-- GameTests also pass with Backported Spears, Backported Spears + Copper Age Backport, and all three backports
-  installed (the data tests check the backport content).
+- GameTests also pass with Vanilla Backport installed (the data tests check the backport content: copper tools,
+  spears and their spear goals, sounds, the data pack).
 
 ## Differences from the 26.1 original (things 1.21.1 doesn't have)
-- Without Backported Spears there are no spears, and gnomes that would carry a spear get a stone sword.
-- Without Copper Age Backport: gnomes use stone tools instead of copper ones and the relocation advancement icon is an
-  iron shovel.
+- Without Vanilla Backport there are no spears (gnomes that would carry one get a stone sword), gnomes use stone tools
+  instead of copper ones, and the relocation advancement icon is an iron shovel.
 - 26.1 sounds and baby armor textures need a local 26.1+ game install (see Install); without one, close 1.21.1 sounds
   play and baby armor maps the adult armor textures onto the 26.1 baby shapes.
 - 26.1's UI sound category is a "UI" slider the port adds to Music & Sounds (1.21.1's sound categories can't be
@@ -91,7 +89,7 @@ Gnome Space has no way in yet (upstream too); `/execute in plantz:gnome_space ru
   biome borders. Undead don't burn in daylight there.
 - Block models: 26.1 element rotations (any angle, x/y/z rotations) load through a port mixin, so the upstream models are
   unchanged. 26.1's `on_shelf` display context is `plantz:on_shelf` (NeoForge requires a namespaced name), falling
-  back to `fixed`; 1.21.1 only has shelves through Copper Age Backport.
+  back to `fixed`; 1.21.1 only has shelves through Vanilla Backport.
 - Ancient Egypt spawns camels, which 1.21.1 never spawns naturally, so the port gives camels a spawn rule (on sand
   in daylight).
 - Blocks newer than 1.21.1 in upstream tags (dry grass, bushes, leaf litter, copper bars and chains) are optional

@@ -843,7 +843,7 @@ object PlantGameTests {
     }
 
     /**
-     * With Backported Spears, gnomes and zombies charge their target with a spear (26.1 SpearUseGoal: the mob uses the
+     * With Vanilla Backport, gnomes and zombies charge their target with a spear (26.1 SpearUseGoal: the mob uses the
      * spear while running at the target). Whether a charge hits is the mod's kinetic weapon code, not tested here.
      * Without the mod there are no spears to test.
      */

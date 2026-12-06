@@ -1,5 +1,8 @@
 package joshxviii.plantz.gametest.plants
 
+import net.neoforged.neoforge.network.registration.NetworkRegistry
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.network.ConnectionProtocol
 import com.mojang.authlib.GameProfile
 import io.netty.channel.embedded.EmbeddedChannel
 import joshxviii.plantz.mixin.LivingEntityAccessor
@@ -60,7 +63,18 @@ private val MOD_CLIENT_PAYLOADS = listOf(
 ).map { it.id() }
 
 /**
- * GameTestHelper.makeMockServerPlayerInLevel with the mod's client payloads allowed on the embedded connection (it
+ * Every registered play payload, so other mods' messages to the mock player go through too (Vanilla Backport sends its
+ * waypoint updates when a player leaves). NeoForge keeps the registrations private.
+ */
+private val CLIENT_PAYLOADS: Set<ResourceLocation> by lazy {
+    val field = NetworkRegistry::class.java.getDeclaredField("PAYLOAD_REGISTRATIONS").apply { isAccessible = true }
+    @Suppress("UNCHECKED_CAST")
+    val registrations = field.get(null) as Map<ConnectionProtocol, Map<ResourceLocation, *>>
+    registrations[ConnectionProtocol.PLAY].orEmpty().keys + MOD_CLIENT_PAYLOADS
+}
+
+/**
+ * GameTestHelper.makeMockServerPlayerInLevel with the client payloads allowed on the embedded connection (it
  * never negotiates channels, and the mod messages joining players), placed in the test area. It plays in survival so
  * items get used up, while isCreative() still says true so zombies ignore it. Its living tick (effects, movement) only
  * runs when a test calls [ServerPlayer.doTick]. Remove it with [removeMockPlayer].
@@ -73,7 +87,7 @@ fun GameTestHelper.mockPlayer(x: Double = 7.5, y: Double = 2.0, z: Double = 2.5)
     }
     val connection = Connection(PacketFlow.SERVERBOUND)
     EmbeddedChannel(connection)
-    ChannelAttributes.getOrCreateAdHocChannels(connection).addAll(MOD_CLIENT_PAYLOADS)
+    ChannelAttributes.getOrCreateAdHocChannels(connection).addAll(CLIENT_PAYLOADS)
     level.server.playerList.placeNewPlayer(connection, player, cookie)
     player.setGameMode(GameType.SURVIVAL)// the game test level is creative; survival players use up items
     val pos = absoluteVec(Vec3(x, y, z))

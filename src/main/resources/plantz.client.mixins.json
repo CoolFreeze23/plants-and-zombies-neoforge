@@ -8,7 +8,7 @@
   "client": [
     "AvatarRendererMixin",
     "BossHealthOverlayMixin",
-    "CopperShelfRendererMixin",
+    "ShelfRendererMixin",
     "CustomHeadLayerMixin",
     "EditBoxMixin",
     "GameRendererAccessor",
