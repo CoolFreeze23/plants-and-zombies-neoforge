@@ -5,7 +5,7 @@ upstream commit `4edb21f9`, mod version 1.5.2.1) to **NeoForge 21.1 / Minecraft 
 `PORTING.md` explains how the port is structured.
 
 ## Install
-Put `build/libs/plants-and-zombies-neoforge-1.5.2.1-neoforge.1.jar` in `mods/` together with:
+Put `build/libs/plants-and-zombies-neoforge-1.5.2.1-neoforge.2.jar` in `mods/` together with:
 - Kotlin for Forge 5.11.0 or newer (NeoForge build)
 - TerraBlender for NeoForge 1.21.1 (4.1.0.x)
 
